@@ -42,6 +42,7 @@ test("automatic input clears the stage from every checkpoint, with either protec
 
 test("the third-edition coast clears the surf course and awards a rideable fire dinosaur", () => {
   const game = new IslandGame(() => {});
+  game.autoAdvance = false;
   game.setAutoPlay(true);
   game.start(5, 0, 3);
   let surf = false, rode = false, flame = false;
@@ -67,6 +68,29 @@ test("the third-edition coast clears the surf course and awards a rideable fire 
   assert.equal(game.level.name, "熱帶森林");
   assert.equal(game.p.weapon, "");
   assert.equal(game.p.mount, "");
+});
+
+test("third-edition continuous play clears all eight islands and both phases of the finale", () => {
+  const rounds = [], bosses = [], mounts = new Set();
+  const game = new IslandGame(event => {
+    if (event === "won") rounds.push(game.level.code);
+    if (event === "guardian" || event === "alien") bosses.push(game.world.boss.sprite);
+  });
+  game.setAutoPlay(true);
+  game.start(0,0,3);
+  for (let i=0; i<120000 && game.mode!=="over" && !(game.finalRound && game.mode==="won"); i++) {
+    step(game);
+    if (game.p.mount) mounts.add(game.p.mount);
+  }
+  assert.deepEqual(rounds, Array.from({length:48},(_,i)=>(1+Math.floor(i/6))+"-"+(1+i%6)));
+  assert.deepEqual(bosses, Array.from({length:9},(_,i)=>"third-boss-"+(i+1)));
+  assert.equal(mounts.size,5);
+  assert.equal(game.lives,3);
+  assert.equal(game.invincible,false);
+  const score=game.score;
+  step(game,300);
+  assert.equal(game.level.code,"8-6");
+  assert.equal(game.score,score);
 });
 
 test("test protection keeps equipment and rescues a fall without resetting the level", () => {

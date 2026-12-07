@@ -40,7 +40,7 @@ class IslandGame {
     }
   }
   start(character, stage = 0, edition = 1, gear = {}) {
-    this.level = edition === 3 ? createThirdCoast() : createIslandRound(stage);
+    this.level = edition === 3 ? createThirdRound(stage) : createIslandRound(stage);
     this.character = character;
     this.score = 0;
     this.lives = 3;
@@ -52,13 +52,15 @@ class IslandGame {
     this.spawn(edition === 3 ? gear.weapon : "", edition === 3 ? gear.mount : "");
   }
   get finalRound() {
-    return this.level.edition === 3 || this.level.index === IslandRounds.length - 1;
+    const rounds = this.level.edition === 3 ? ThirdRounds : IslandRounds;
+    return this.level.index === rounds.length - 1;
   }
   nextRound() {
     if (this.mode !== "won" || this.finalRound) return;
-    this.level = createIslandRound(this.level.index + 1);
+    const create = this.level.edition === 3 ? createThirdRound : createIslandRound;
+    this.level = create(this.level.index + 1);
     this.checkpoint = 0;
-    this.spawn(this.p.weapon);
+    this.spawn(this.p.weapon, this.p.mount);
   }
   spawn(weapon = "", mount = "") {
     this.world = this.level.create();
@@ -201,7 +203,8 @@ class IslandGame {
     for (const key of ["fairy", "shield", "cooldown", "buffer", "trip"])
       p[key] = Math.max(0, p[key] - dt);
     const dir = Number(this.keys.right) - Number(this.keys.left);
-    const speed = this.keys.attack ? 193 : 132;
+    const swimming = this.level.underwater && !this.bonus;
+    const speed = swimming && p.mount === "fin" ? 222 : this.keys.attack ? 193 : 132;
     const surfing = this.bonus && this.level.edition === 3;
     const target = p.board || surfing ? (dir < 0 ? 140 : 212) : dir * speed;
     p.vx = approach(
@@ -210,8 +213,8 @@ class IslandGame {
       dt * (dir || p.board ? 720 : 960),
     );
     if (Math.abs(p.vx) > 1) p.face = Math.sign(p.vx);
-    if (p.buffer > 0 && p.coyote > 0) {
-      p.vy = jumpVelocity(p.vx);
+    if (p.buffer > 0 && (p.coyote > 0 || swimming || p.mount === "wing")) {
+      p.vy = swimming ? -138 : jumpVelocity(p.vx);
       p.ground = false;
       p.coyote = 0;
       p.buffer = 0;
@@ -237,15 +240,20 @@ class IslandGame {
           ? this.level.goal - 25
           : this.level.end,
     );
-    p.vy = Math.min(500, p.vy + gravity * dt);
+    p.vy = Math.min(swimming ? 98 : 500, p.vy + (swimming ? 225 : gravity) * dt);
     p.y += p.vy * dt;
+    if ((swimming || p.mount === "wing") && p.y < this.viewY + 27) {
+      p.y = this.viewY + 27;
+      p.vy = Math.max(0, p.vy);
+    }
     const floor = this.bonus
       ? this.bonusFloor(p.x)
       : this.level.solid(p.x)
         ? this.level.surface(p.x)
         : Infinity;
     p.ground = false;
-    const tolerance = Math.max(1, Math.abs(p.x - oldX) * 0.26 + 0.2);
+    const slope = this.level.edition === 3 ? 0.48 : 0.26;
+    const tolerance = Math.max(1, Math.abs(p.x - oldX) * slope + 0.2);
     if (p.vy >= 0 && oldY <= floor + tolerance && p.y >= floor)
       this.land(floor);
     if (!this.bonus && p.vy >= 0) {
@@ -264,13 +272,14 @@ class IslandGame {
     }
     p.coyote = p.ground ? 0.085 : Math.max(0, p.coyote - dt);
     p.walk += Math.abs(p.vx) * dt;
-    const projectile = p.mount === "magma" ? "breath" : p.weapon;
+    const projectile = {magma:"breath",frost:"ice-tail",wing:"pebble",fin:"bubble",horn:"shock"}[p.mount] || p.weapon;
     if (
       !this.bonus &&
       this.keys.attack &&
       projectile &&
       !p.cooldown &&
-      this.shots.length < 3
+      this.shots.length < 3 &&
+      (projectile !== "boomerang" || !this.shots.some(s => s.kind === "boomerang"))
     ) {
       this.shots.push({
         x: p.x + p.face * 10,
@@ -279,6 +288,7 @@ class IslandGame {
         vy: p.mount ? 0 : -118,
         age: 0,
         kind: projectile,
+        direction: p.face,
       });
       p.cooldown = 0.245;
       this.event("throw");
@@ -358,6 +368,19 @@ class IslandGame {
       b.home + Math.sin(b.age * (0.85 + b.area * 0.05)) * (12 + b.area * 1.2);
     b.y = this.level.surface(b.x);
     if (b.area % 2 === 0) b.y -= Math.max(0, Math.sin(b.age * 2)) * 13;
+    if (b.sprite) {
+      switch (b.sprite) {
+        case "third-boss-1": b.y += Math.max(0, Math.sin(b.age * 1.8)) * 8; break;
+        case "third-boss-2": b.y -= Math.sin(b.age * 2.3) * 4; break;
+        case "third-boss-3": b.x -= Math.max(0, Math.sin(b.age * 2)) * 17; break;
+        case "third-boss-4": b.y -= 8 + Math.sin(b.age * 1.5) * 8; break;
+        case "third-boss-5": b.y -= 8 + Math.sin(b.age * 2.4) * 11; break;
+        case "third-boss-6": b.x += Math.sin(b.age * 2.5) * 8; break;
+        case "third-boss-7": b.y -= 10 + Math.sin(b.age * 2) * 12; break;
+        case "third-boss-8": b.y -= 7 + Math.sin(b.age * 1.8) * 7; break;
+        case "third-boss-9": b.x -= Math.max(0, Math.sin(b.age * 2)) * 15; break;
+      }
+    }
     if (this.hit(b.x, b.y, 26, 42)) this.hurt("hit");
     if ((b.wait -= dt) <= 0) {
       const dir = p.x < b.x ? -1 : 1;
@@ -372,7 +395,7 @@ class IslandGame {
           age: 0,
         });
       fire(high ? 44 : 10, 76 + b.area * 4);
-      if (b.area >= 5 && b.volley % 3 === 2) fire(55, 82 + b.area * 4);
+      if (!b.sprite && b.area >= 5 && b.volley % 3 === 2) fire(55, 82 + b.area * 4);
       b.volley++;
       b.wait = 2.05 - b.area * 0.055;
     }
@@ -391,7 +414,8 @@ class IslandGame {
     for (const stone of world.stones)
       if (!stone.hit && this.hit(stone.x, stone.y, 10, 10)) {
         stone.hit = true;
-        if (!this.invincible && p.fairy <= 0) {
+        if (p.mount === "horn" && this.keys.attack) stone.gone = true;
+        else if (!this.invincible && p.fairy <= 0) {
           p.energy = Math.max(0.1, p.energy - 3);
           p.trip = 0.25;
           this.event("crack");
@@ -459,7 +483,7 @@ class IslandGame {
           e.kind === "fire" ? 21 : 16,
         )
       ) {
-        if (p.fairy > 0 && e.kind !== "fire") this.defeat(e);
+        if ((p.fairy > 0 || (p.mount === "horn" && this.keys.attack)) && e.kind !== "fire") this.defeat(e);
         else this.hurt("hit");
         if (this.mode !== "play") return;
       }
@@ -476,7 +500,16 @@ class IslandGame {
         }
         continue;
       }
-      if (s.kind !== "breath") s.vy += dt * (s.kind === "flare" ? 210 : 335);
+      if (s.kind === "boomerang") {
+        if (s.age < .3) s.vy = -14;
+        else {
+          s.vx = approach(s.vx, Math.sign(p.x-s.x)*335, dt*1300);
+          s.vy = clamp((p.y-16-s.y)*5,-145,145);
+          if (s.age>.43 && Math.abs(s.x-p.x)<10) s.dead = true;
+        }
+      } else if (s.kind === "bubble") s.vy = -5;
+      else if (s.kind === "shock") { if (s.age > .52) s.dead = true; }
+      else if (!["breath","ice-tail"].includes(s.kind)) s.vy += dt * (s.kind === "flare" || s.kind === "pebble" ? 210 : 335);
       const boss = world.boss;
       if (
         boss?.active &&
@@ -489,7 +522,17 @@ class IslandGame {
         boss.hp--;
         boss.flash = 0.12;
         this.event("hit");
-        if (!boss.hp) {
+        if (!boss.hp && boss.sprite === "third-boss-8") {
+          boss.sprite = "third-boss-9";
+          boss.name = ThirdBossNames[8];
+          boss.hp = boss.maxHp = 12;
+          boss.age = 0;
+          boss.volley = 0;
+          boss.wait = 2.4;
+          this.shots.forEach(shot => { if (shot.kind === "ember") shot.dead = true; });
+          this.pop(boss.name, boss.x, boss.y-54);
+          this.event("alien");
+        } else if (!boss.hp) {
           this.score += 1000 * boss.area;
           this.pop("+" + 1000 * boss.area, boss.x, boss.y - 48);
           for (const shot of this.shots)
@@ -584,10 +627,10 @@ class IslandGame {
         this.fruit++;
         this.event("fruit");
       } else {
-        if (item.kind === "axe" || item.kind === "flare") p.weapon = item.kind;
+        if (["axe","flare","boomerang"].includes(item.kind)) p.weapon = item.kind;
         if (item.kind === "skate" && !p.mount) p.board = true;
-        if (item.kind === "magma") {
-          p.mount = "magma";
+        if (["magma","frost","wing","fin","horn"].includes(item.kind)) {
+          p.mount = item.kind;
           p.board = false;
         }
         if (item.kind === "surf-key") {

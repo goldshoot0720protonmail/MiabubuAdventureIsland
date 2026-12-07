@@ -189,33 +189,47 @@
     save("autoScope", autoScope.value);
     if (game.mode === "won") $("overlay-main").textContent = winButtonText();
   };
-  const firstRounds = document.createDocumentFragment();
-  let group, firstStage = "0";
-  IslandRounds.forEach(([, , name], index) => {
-    const area = Math.floor(index / 4) + 1,
-      round = (index % 4) + 1;
+  const perIsland = () => edition === 3 ? 6 : 4;
+  function roundOptions(names, count) {
+    const list = document.createDocumentFragment();
+    let group;
+    names.forEach((name, index) => {
+    const area = Math.floor(index / count) + 1,
+      round = (index % count) + 1;
     if (round === 1) {
       group = document.createElement("optgroup");
       group.label = "第 " + area + " 區";
-      firstRounds.append(group);
+      list.append(group);
     }
     group.append(new Option("AREA " + area + "-" + round + "　" + name, index));
-  });
+    });
+    return list;
+  }
+  const menus = {
+    1: roundOptions(IslandRounds.map(r => r[2]),4),
+    3: roundOptions(ThirdRounds.map(r => ThirdBiomes[r[0]][0]),6),
+  };
+  const lastStage = {1:"0",3:"0"};
   roundSelect.onchange = () => {
     $("area-readout").textContent =
       (edition === 3 ? "III · AREA " : "AREA ") +
-      (Math.floor(roundSelect.selectedIndex / 4) + 1) +
+      (Math.floor(roundSelect.selectedIndex / perIsland()) + 1) +
       "-" +
-      ((roundSelect.selectedIndex % 4) + 1);
+      ((roundSelect.selectedIndex % perIsland()) + 1);
   };
-  const stock = Object.fromEntries(["axe", "magma"].map(kind => [
+  const stock = Object.fromEntries(Object.keys(ThirdGear).map(kind => [
     kind, clamp(parseInt(read("stockIII." + kind, "0"), 10) || 0, 0, 99),
   ]));
   function updateGear() {
-    for (const kind of Object.keys(stock)) {
-      $("stock-" + kind).textContent = "× " + stock[kind];
-      $("gear-" + kind).disabled = stock[kind] === 0;
-      if (!stock[kind]) $("gear-" + kind).checked = false;
+    for (const [slot,kinds] of [["weapon",["axe","boomerang"]],["mount",["magma","frost","wing","fin","horn"]]]) {
+      const menu = $("gear-"+slot), previous = menu.value;
+      menu.replaceChildren(new Option("不攜帶",""));
+      for (const kind of kinds) {
+        const option = new Option(ThirdGear[kind]+" × "+stock[kind],kind);
+        option.disabled = !stock[kind];
+        menu.append(option);
+      }
+      menu.value = stock[previous] ? previous : "";
     }
   }
   function changeStock(kind, delta) {
@@ -224,7 +238,7 @@
   }
   function showEdition(value) {
     if (game.mode !== "lobby") return;
-    if (edition === 1 && roundSelect.options.length) firstStage = roundSelect.value;
+    if (roundSelect.options.length) lastStage[edition] = roundSelect.value;
     edition = value;
     save("edition", edition);
     generation++;
@@ -235,9 +249,8 @@
     $("edition-mark").hidden = $("guide-third").hidden = $("third-gear").hidden = !third;
     $("guide-first").hidden = third;
     $("cover").classList.toggle("third", third);
-    const coast = new Option("AREA 1-1　海岸交鋒", "0");
-    roundSelect.replaceChildren(third ? coast : firstRounds.cloneNode(true));
-    roundSelect.value = third ? "0" : firstStage;
+    roundSelect.replaceChildren(menus[edition].cloneNode(true));
+    roundSelect.value = lastStage[edition];
     roundSelect.onchange();
     record = Math.max(0, Number(read(recordKey(), "0")) || 0);
     $("record").textContent = digits(record);
@@ -372,10 +385,10 @@
     return game.autoPlay && !game.autoAdvance;
   }
   function winButtonText() {
-    if (singleRoundAutoPlay() || edition === 3) return "重玩本關";
+    if (singleRoundAutoPlay()) return "重玩本關";
     if (game.finalRound) return "重新冒險";
     const next = game.level.index + 1;
-    return "前往 " + (Math.floor(next / 4) + 1) + "-" + ((next % 4) + 1);
+    return "前往 " + (Math.floor(next / perIsland()) + 1) + "-" + ((next % perIsland()) + 1);
   }
   function onEvent(e) {
     fx(e);
@@ -403,21 +416,17 @@
     if (e === "won" || e === "over") {
       storeRecord();
       const won = e === "won";
-      const ending = won && game.finalRound && edition === 1;
-      if (won && edition === 3) {
-        if (game.p.weapon === "axe") changeStock("axe", 1);
-        if (game.p.mount === "magma") changeStock("magma", 1);
-        updateGear();
-      }
+      const ending = won && game.finalRound;
+      if (ending) bankThirdGear();
       $("overlay").classList.toggle("ending", ending);
       setOverlay(
         ending ? "ADVENTURE COMPLETE" : won ? "STAGE CLEAR" : "GAME OVER",
         ending
-          ? "冒險島全破！"
+          ? (edition === 3 ? "三代八島全破！" : "冒險島全破！")
           : won
             ? (edition === 3 ? "三代 " : "第 ") + game.level.code + " 關通關！"
             : "冒險結束",
-        people[selected][0] +
+        (ending && edition === 3 ? "飛碟墜落，島上的夥伴自由了！　" : "") + people[selected][0] +
           "　／　" +
           digits(game.score) +
           " 分　／　水果 " +
@@ -457,6 +466,14 @@
       start();
     }
   };
+  function bankThirdGear() {
+    if (edition !== 3 || game.mode !== "won" || game.world.gearBanked) return;
+    for (const kind of [game.p.weapon,game.p.mount]) {
+      if (Object.hasOwn(stock,kind)) changeStock(kind,1);
+    }
+    game.world.gearBanked = true;
+    updateGear();
+  }
   let frame = 0,
     previous = 0,
     accumulator = 0;
@@ -492,10 +509,12 @@
     $("touch-pad").hidden = false;
     $("screen").classList.add("playing");
     renderer.resize(game);
+    bankThirdGear();
     const gear = {};
     if (edition === 3) {
-      for (const [slot, kind] of [["weapon", "axe"], ["mount", "magma"]]) {
-        if (stock[kind] && $("gear-" + kind).checked) {
+      for (const slot of ["weapon","mount"]) {
+        const kind = $("gear-" + slot).value;
+        if (stock[kind]) {
           gear[slot] = kind;
           changeStock(kind, -1);
         }
@@ -517,6 +536,7 @@
   function lobby() {
     generation++;
     storeRecord();
+    bankThirdGear();
     cancelAnimationFrame(frame);
     game.mode = "lobby";
     game.keys = keysAtRest();

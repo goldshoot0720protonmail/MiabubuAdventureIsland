@@ -41,6 +41,8 @@ class IslandRenderer {
       "stone",
       "milk",
       "magma",
+      "frost","wing","fin","horn",
+      ...ThirdBossNames.map((_,i) => "third-boss-" + (i+1)),
       "flare",
       "bird",
       "frog",
@@ -140,6 +142,18 @@ class IslandRenderer {
     return tinted;
   }
   sprite(name, x, bottom, height, flip = false, angle = 0) {
+    if (name === "boomerang") {
+      const c = this.ctx;
+      c.save();
+      c.translate(x,bottom-height/2);
+      c.rotate(angle);
+      c.lineJoin = "round";
+      c.beginPath();c.moveTo(-height*.49,-height*.20);c.lineTo(0,height*.23);c.lineTo(height*.32,-height*.4);
+      c.lineWidth=height*.32;c.strokeStyle="#673851";c.stroke();
+      c.lineWidth=height*.18;c.strokeStyle="#ffc768";c.stroke();
+      c.restore();
+      return;
+    }
     if (name === "surf-key") {
       const c = this.ctx;
       c.save();
@@ -216,18 +230,22 @@ class IslandRenderer {
       245,
       850,
     );
-    if (this.canvas.width !== w) this.canvas.width = w;
+    const pixels = Math.max(1, Math.min(1920 / w, box.width * (window.devicePixelRatio || 1) / w));
+    const width = Math.round(w * pixels), height = Math.round(224 * pixels);
+    if (this.canvas.width !== width) this.canvas.width = width;
+    if (this.canvas.height !== height) this.canvas.height = height;
     g.width = w;
   }
   draw(g) {
     const c = this.ctx,
-      W = this.canvas.width,
+      W = g.width,
       H = 224,
       cam = Math.floor(g.camera),
       top = Math.floor(g.viewY),
       t = g.t,
       p = g.p;
-    c.imageSmoothingEnabled = false;
+    c.setTransform(this.canvas.width/W,0,0,this.canvas.height/H,0,0);
+    c.imageSmoothingEnabled = true;
     c.fillStyle = "#08dfd3";
     c.fillRect(0, 0, W, H);
     if (g.bonus) {
@@ -251,7 +269,7 @@ class IslandRenderer {
     } else {
       const original = g.level.index === 0 && g.level.edition !== 3;
       const bg = this.art[g.level.theme],
-        tile = g.level.edition === 3 ? this.tiles.sand : this.tiles[g.level.theme];
+        tile = g.level.material === "sand" ? this.tiles.sand : this.tiles[g.level.theme];
       if (bg && (!original || cam < 3860)) {
         c.save();
         c.beginPath();
@@ -269,6 +287,15 @@ class IslandRenderer {
           c.restore();
         }
         c.restore();
+      }
+      if (g.level.underwater) {
+        c.fillStyle = "rgba(11,65,110,.65)";
+        c.fillRect(0,0,W,H);
+        for (let i=0;i<15;i++) {
+          const x=(i*79+W*4-cam*.2) % W, y=H-((t*(10+i%5)+i*37)%H);
+          c.strokeStyle="#b5eeef";c.lineWidth=.65;
+          c.beginPath();c.arc(x,y,1.4+i%3,0,Math.PI*2);c.stroke();
+        }
       }
       if (g.world.boss && cam + W > g.level.goal - 30)
         this.gate(
@@ -385,7 +412,7 @@ class IslandRenderer {
         (!boss.flash || Math.floor(boss.flash * 45) % 2 === 0)
       ) {
         this.sprite(
-          "guardian-" + boss.area,
+          boss.sprite || "guardian-" + boss.area,
           boss.x - cam,
           boss.y - top,
           58 + Math.sin(boss.age * 4),
@@ -406,6 +433,14 @@ class IslandRenderer {
     for (const s of g.shots) {
       if (s.kind === "breath") {
         this.sprite("flare", s.x - cam, s.y - top + 5, 16, s.vx < 0);
+        continue;
+      }
+      if (["ice-tail","bubble","pebble","shock"].includes(s.kind)) {
+        if(s.kind==="pebble") this.sprite("stone",s.x-cam,s.y-top+4,9);
+        else {
+          c.fillStyle={"ice-tail":"#b0f6ff",bubble:"#9debf3",shock:"#f0db86"}[s.kind];
+          c.beginPath();c.ellipse(s.x-cam,s.y-top,s.kind==="bubble"?4:7,3,0,0,Math.PI*2);c.fill();
+        }
         continue;
       }
       if (s.kind === "ember") {
@@ -440,7 +475,8 @@ class IslandRenderer {
         c.fillStyle = "#623846"; c.fillRect(px - 14, py - 3, 28, 5);
         c.fillStyle = "#ffcd72"; c.fillRect(px - 16, py - 4, 32, 3);
       } else if (p.mount) {
-        this.sprite(p.mount, px, py + 1, 27 + (p.ground ? Math.sin(p.walk / 6) : 0), p.face < 0);
+        this.sprite(p.mount, px, py + 1, 27 + (p.ground ? Math.sin(p.walk / 6) : 0), p.face < 0,
+          p.mount==="horn" && g.keys.attack && Math.abs(p.vx)>10 ? p.walk/10*p.face : 0);
       } else if (p.board) this.sprite("skate", px, py + 2, 10);
       this.sprite(
         "player-" + g.character + "-" + pose,
