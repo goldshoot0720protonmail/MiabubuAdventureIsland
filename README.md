@@ -1,1 +1,15 @@
-# MiabubuAdventureIsland
+# 名貓喵布布之冒險島
+
+開啟 `index.html` 即可離線遊玩。首頁可選一代 32 關或三代八座島 48 關，接著選擇角色、起始關卡與遊玩模式。自動遊玩可停在單關終點，也可以連續通關。
+
+### 下載
+
+[GitHub Releases](https://github.com/goldshoot0720protonmail/MiabubuAdventureIsland/releases/latest) 提供 Windows x64、Android 與 iOS 檔案，以及兩代完整影片和每段五分鐘以內的分段影片。
+
+### 原生版本
+
+- **Windows**　使用 Avalonia 與 Edge WebView2。執行 `dotnet publish native/Desktop/Miabubu.Desktop.csproj -c Release -r win-x64 --self-contained true`。
+- **Android**　安裝 .NET 10 Android 工作負載和 Android SDK 後，執行 `dotnet build native/Android/Miabubu.Android.csproj -c Release -t:SignAndroidPackage`。預設 APK 使用測試簽章。
+- **iOS**　在 Mac 的 `native/iOS` 目錄執行 `xcodegen generate`，用 Xcode 開啟產生的專案。實機安裝時，在 Signing & Capabilities 選擇自己的 Apple 開發團隊。
+
+推送 `v*` 版本標籤會觸發 GitHub Actions，建置三個平台、在 iPhone 模擬器測試進入三代第一關，並建立該標籤的 Release。

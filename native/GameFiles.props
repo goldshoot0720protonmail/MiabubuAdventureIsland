@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <GameRoot>$(MSBuildThisFileDirectory)../</GameRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameFile Include="$(GameRoot)index.html;$(GameRoot)style.css;$(GameRoot)*.js">
+      <GamePath>%(Filename)%(Extension)</GamePath>
+    </GameFile>
+    <GameFile Include="$(GameRoot)assets/*.png;$(GameRoot)assets/*.webp;$(GameRoot)assets/*.woff2;$(GameRoot)assets/font-license.txt">
+      <GamePath>assets/%(Filename)%(Extension)</GamePath>
+    </GameFile>
+  </ItemGroup>
+</Project>
