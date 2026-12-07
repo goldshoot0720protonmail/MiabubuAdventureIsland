@@ -1,5 +1,97 @@
 "use strict";
 
+// Near a hazard, rehearse a few short input sequences using the real collision
+// rules. A rehearsal owns its actor and item state and never emits game events.
+function rehearsal(game) {
+  const sim = Object.assign(Object.create(IslandGame.prototype), game);
+  sim.event = () => {};
+  sim.autoPlay = false;
+  sim.keys = { ...game.keys };
+  sim.p = { ...game.p };
+  sim.shots = game.shots.map((s) => ({ ...s }));
+  sim.sparks = [];
+  sim.world = { ...game.world };
+  for (const key of ["eggs", "items", "stones", "enemies"])
+    sim.world[key] = game.world[key].map((e) => ({ ...e }));
+  if (game.world.boss) sim.world.boss = { ...game.world.boss };
+  if (game.bonus) sim.bonusItems = game.bonusItems.map((e) => ({ ...e }));
+  return sim;
+}
+
+function followPlan(game, plan) {
+  if (!plan || game.t >= plan.until || (plan.jumped && game.p.ground)) {
+    driveIslandPlayer(game);
+    return;
+  }
+  const age = game.t - plan.start;
+  game.keys.left = false;
+  game.keys.right = age >= plan.wait;
+  game.keys.attack = plan.run || !game.keys.right;
+  if (age >= plan.wait && game.p.ground && !plan.jumped) {
+    game.release("jump");
+    game.press("jump");
+    plan.jumped = true;
+    plan.release = game.t + plan.hold;
+  } else if (game.t >= plan.release) game.release("jump");
+}
+
+function predictRun(game, plan) {
+  const sim = rehearsal(game),
+    trial = plan && { ...plan };
+  const frames = plan ? Math.ceil((plan.until - plan.start + 1) * 60) : 108;
+  for (let frame = 0; frame < frames && sim.mode === "play"; frame++) {
+    followPlan(sim, trial);
+    sim.advance(1 / 60);
+    if (
+      sim.p.energy <= 0 ||
+      (!sim.bonus && sim.p.y > sim.level.surface(sim.p.x) + 60)
+    )
+      return false;
+  }
+  return sim.mode === "play" || sim.mode === "won";
+}
+
+function controlIslandPlayer(game) {
+  if (!game.level.index || game.bonus || game.invincible) {
+    driveIslandPlayer(game);
+    return;
+  }
+  if (
+    game.t >= game.autoCheckAt &&
+    (!game.autoPlan || game.t >= game.autoPlan.until)
+  ) {
+    game.autoPlan = null;
+    game.autoCheckAt = game.t + 0.19;
+    const nearby =
+      game.world.boss?.active ||
+      game.world.enemies.some(
+        (e) => !e.dead && e.x > game.p.x - 30 && e.x < game.p.x + 310,
+      ) ||
+      game.level.gaps.some(([a, b]) => a < game.p.x + 260 && b > game.p.x);
+    if (nearby && !predictRun(game, null)) {
+      search: for (const wait of [0, 0.13, 0.31, 0.54, 0.78]) {
+        for (const run of [true, false])
+          for (const hold of [0.09, 0.55]) {
+            const plan = {
+              start: game.t,
+              until: game.t + wait + 0.88,
+              wait,
+              run,
+              hold,
+              release: Infinity,
+              jumped: false,
+            };
+            if (predictRun(game, plan)) {
+              game.autoPlan = plan;
+              break search;
+            }
+          }
+      }
+    }
+  }
+  followPlan(game, game.autoPlan);
+}
+
 // Predict the landing with the same fixed tick and jump-release rules as the player.
 // A shorter press is useful when boarding a platform from close to its edge.
 function crossingJump(game, gap, cruiseSpeed) {
@@ -24,13 +116,13 @@ function crossingJump(game, gap, cruiseSpeed) {
       y += vy * step;
       if (vy < 0) continue;
       const surface = platform
-        ? IslandLevel.platformY(platform, game.t + age + step)
-        : IslandLevel.surface(left);
+        ? game.level.platformY(platform, game.t + age + step)
+        : game.level.surface(left);
       if (oldY <= surface + 1.3 && y >= surface && x >= left && x <= right)
         return hold;
       if (
         y > surface + 2 ||
-        (IslandLevel.solid(x) && y >= IslandLevel.surface(x))
+        (game.level.solid(x) && y >= game.level.surface(x))
       )
         break;
     }
@@ -40,9 +132,30 @@ function crossingJump(game, gap, cruiseSpeed) {
 
 function driveIslandPlayer(game) {
   const p = game.p;
+  const boss = game.world.boss;
+  if (boss?.active && boss.hp > 0) {
+    // Approach to axe range, then face the guardian while its low shots pass underneath.
+    game.keys.left = false;
+    game.keys.right = p.x < boss.home - 95;
+    game.keys.attack = true;
+    if (!game.keys.right && p.face < 0) game.keys.right = true;
+    if (p.ground) {
+      game.release("jump");
+      const danger = game.shots.some(
+        (s) =>
+          s.kind === "ember" &&
+          s.vx < 0 &&
+          s.x - p.x > 0 &&
+          s.x - p.x < -s.vx * 0.34 &&
+          s.y > p.y - 30,
+      );
+      if (danger) game.press("jump");
+    }
+    return;
+  }
   const gap =
     !game.bonus &&
-    IslandLevel.gaps.find(([left, right]) => p.x >= left - 180 && p.x < right);
+    game.level.gaps.find(([left, right]) => p.x >= left - 180 && p.x < right);
   const braking = Boolean(gap && p.board);
   game.keys.left = braking;
   game.keys.right = !braking;

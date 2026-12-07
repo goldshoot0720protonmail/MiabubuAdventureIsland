@@ -223,6 +223,51 @@ main {
   height: 3px;
   background: #7ccebb;
 }
+#round-select {
+  color: inherit;
+  background: #172f3c;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  max-width: 100%;
+}
+.round-banner,
+.guardian-hud {
+  position: absolute;
+  bottom: 13px;
+  left: 14px;
+  padding: 5px 11px;
+  color: #fff4d8;
+  background: #162239e8;
+  border: 1px solid #8ba5a4;
+  font-size: clamp(12px, 1.5vw, 18px);
+  pointer-events: none;
+}
+.guardian-hud {
+  left: auto;
+  right: 14px;
+  display: grid;
+  gap: 3px;
+  min-width: 112px;
+}
+.guardian-hud meter {
+  width: 100%;
+  height: 12px;
+  accent-color: #f69c66;
+}
+.overlay.ending {
+  background:
+    linear-gradient(90deg, #121c31d9, transparent 80%),
+    url("assets/ending.webp") center/cover;
+  justify-items: start;
+}
+.ending .overlay-box {
+  margin-left: 4%;
+  text-align: left;
+}
+.ending .overlay-actions {
+  justify-content: flex-start;
+}
 .cover h1 {
   font-family: var(--pixel);
   font-weight: 400;

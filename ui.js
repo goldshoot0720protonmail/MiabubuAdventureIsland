@@ -178,6 +178,25 @@
     renderer = new IslandRenderer($("game"));
   const digits = (num) => String(Math.max(0, Math.floor(num))).padStart(6, "0");
   $("record").textContent = digits(record);
+  const roundSelect = $("round-select");
+  let group;
+  IslandRounds.forEach(([, , name], index) => {
+    const area = Math.floor(index / 4) + 1,
+      round = (index % 4) + 1;
+    if (round === 1) {
+      group = document.createElement("optgroup");
+      group.label = "第 " + area + " 區";
+      roundSelect.append(group);
+    }
+    group.append(new Option("AREA " + area + "-" + round + "　" + name, index));
+  });
+  roundSelect.onchange = () => {
+    $("area-readout").textContent =
+      "AREA " +
+      (Math.floor(roundSelect.selectedIndex / 4) + 1) +
+      "-" +
+      ((roundSelect.selectedIndex % 4) + 1);
+  };
   function updateSound() {
     const btn = $("sound-button");
     btn.setAttribute("aria-pressed", String(sound));
@@ -247,8 +266,23 @@
   let lastHud = "";
   function showHud() {
     const ticks = Math.ceil(game.p.energy),
-      area = game.bonus ? "BONUS" : "SECTION " + (game.checkpoint + 1) + "/4";
-    const snapshot = [ticks, game.score, game.lives, area].join(",");
+      area =
+        "AREA " +
+        game.level.code +
+        " · " +
+        (game.bonus ? "BONUS" : game.checkpoint + 1 + "/4");
+    const boss = game.world.boss;
+    const banner = game.t < 1.6 && game.mode === "play" && !game.bonus;
+    const showBoss = boss?.active && boss.hp > 0 && game.mode === "play";
+    const snapshot = [
+      ticks,
+      game.score,
+      game.lives,
+      area,
+      banner,
+      showBoss,
+      boss?.hp,
+    ].join(",");
     if (lastHud === snapshot) return;
     lastHud = snapshot;
     $("lives").textContent = "× " + game.lives;
@@ -258,6 +292,16 @@
       b.classList.toggle("empty", i >= ticks),
     );
     $("area-readout").textContent = area;
+    $("round-banner").hidden = !banner;
+    if (banner)
+      $("round-banner").textContent =
+        "AREA " + game.level.code + "　" + game.level.name;
+    $("guardian-hud").hidden = !showBoss;
+    if (showBoss) {
+      $("guardian-name").textContent = boss.name;
+      $("guardian-hp").max = boss.maxHp;
+      $("guardian-hp").value = boss.hp;
+    }
   }
   function storeRecord() {
     if (!game.usedAssistance && game.score > record) {
@@ -279,6 +323,11 @@
     fx(e);
     if (e === "play") {
       $("overlay").hidden = true;
+      $("overlay").classList.remove("ending");
+      $("game").setAttribute(
+        "aria-label",
+        "AREA " + game.level.code + " " + game.level.name,
+      );
       $("pause").hidden = false;
       $("cabinet-status").textContent = "遊玩中";
       lastHud = "";
@@ -288,7 +337,7 @@
       setOverlay(
         "PAUSED",
         "遊戲暫停",
-        "AREA 1-1 ／ 第 " + (game.checkpoint + 1) + " 路段",
+        "AREA " + game.level.code + " ／ 第 " + (game.checkpoint + 1) + " 路段",
         "繼續冒險",
       );
       $("cabinet-status").textContent = "已暫停";
@@ -296,16 +345,32 @@
     if (e === "won" || e === "over") {
       storeRecord();
       const won = e === "won";
+      const ending = won && game.finalRound;
+      const next = won && !ending;
+      $("overlay").classList.toggle("ending", ending);
       setOverlay(
-        won ? "STAGE CLEAR" : "GAME OVER",
-        won ? "第一關通關！" : "冒險結束",
+        ending ? "ADVENTURE COMPLETE" : won ? "STAGE CLEAR" : "GAME OVER",
+        ending
+          ? "冒險島全破！"
+          : won
+            ? "第 " + game.level.code + " 關通關！"
+            : "冒險結束",
         people[selected][0] +
           "　／　" +
           digits(game.score) +
           " 分　／　水果 " +
           game.fruit +
           " 個",
-        e === "over" && game.hasBee ? "從路標繼續" : "再玩一次",
+        next
+          ? "前往 " +
+              (Math.floor((game.level.index + 1) / 4) + 1) +
+              "-" +
+              (((game.level.index + 1) % 4) + 1)
+          : e === "over" && game.hasBee
+            ? "從路標繼續"
+            : ending
+              ? "重新冒險"
+              : "重玩本關",
       );
       $("cabinet-status").textContent = won ? "通關完成" : "遊戲結束";
     }
@@ -317,10 +382,16 @@
     if (game.mode === "paused") {
       game.pause();
       $("game").focus({ preventScroll: true });
+    } else if (game.mode === "won" && !game.finalRound) {
+      game.nextRound();
+      $("game").focus({ preventScroll: true });
     } else if (game.mode === "over" && game.hasBee) {
       game.lives = 3;
       game.spawn();
-    } else start();
+    } else {
+      roundSelect.value = game.mode === "won" ? "0" : String(game.level.index);
+      start();
+    }
   };
   let frame = 0,
     previous = 0,
@@ -356,7 +427,7 @@
     $("touch-pad").hidden = false;
     $("screen").classList.add("playing");
     renderer.resize(game);
-    game.start(selected);
+    game.start(selected, Number(roundSelect.value));
     $("start").disabled = false;
     $("game").focus({ preventScroll: true });
     beat = 0;
@@ -381,7 +452,10 @@
     $("touch-pad").hidden = true;
     $("screen").classList.remove("playing");
     $("cabinet-status").textContent = "準備就緒";
-    $("area-readout").textContent = "AREA 1-1";
+    $("round-banner").hidden = true;
+    $("guardian-hud").hidden = true;
+    roundSelect.value = String(game.level.index);
+    roundSelect.onchange();
     $("start").disabled = false;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     $("cabinet").classList.remove("expanded");

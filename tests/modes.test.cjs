@@ -4,7 +4,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const source = ["level.js", "autoplay.js", "game.js"]
+const source = [
+  "level.js",
+  "routes.js",
+  "campaign.js",
+  "autoplay.js",
+  "game.js",
+]
   .map((file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8"))
   .join("\n");
 const { IslandGame, IslandLevel } = vm.runInNewContext(
@@ -85,4 +91,76 @@ test("pausing freezes automatic movement and handing back control clears automat
   assert.equal(game.usedAssistance, true);
   game.start(3);
   assert.equal(game.usedAssistance, false);
+});
+
+test("the campaign clears all 32 rounds and defeats each guardian with ordinary inputs", () => {
+  const completed = [],
+    guardians = [];
+  const game = new IslandGame((event) => {
+    if (event === "guardian") guardians.push(game.level.area);
+    if (event === "won") {
+      completed.push(game.level.code);
+      assert.equal(game.world.boss?.hp ?? 0, 0);
+    }
+  });
+  game.setAutoPlay(true);
+  game.start(4);
+  for (
+    let i = 0;
+    i < 160000 &&
+    game.mode !== "over" &&
+    !(game.finalRound && game.mode === "won");
+    i++
+  )
+    step(game);
+  assert.deepEqual(
+    completed,
+    Array.from(
+      { length: 32 },
+      (_, i) => 1 + Math.floor(i / 4) + "-" + ((i % 4) + 1),
+    ),
+  );
+  assert.deepEqual(guardians, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(game.character, 4);
+  assert.equal(game.invincible, false);
+  const score = game.score;
+  game.nextRound();
+  step(game, 180);
+  assert.equal(game.mode, "won");
+  assert.equal(game.level.code, "8-4");
+  assert.equal(game.score, score);
+});
+
+test("manual advancement carries the run, and a living guardian gates the exit", () => {
+  const game = new IslandGame(() => {});
+  game.start(2, 2);
+  game.score = 580;
+  game.lives = 2;
+  game.p.weapon = "flare";
+  game.fruit = 7;
+  game.p.x = game.level.goal + 20;
+  game.p.y = game.level.surface(game.p.x);
+  step(game, 1);
+  assert.equal(game.mode, "won");
+  const score = game.score;
+  step(game, 180);
+  assert.equal(game.level.code, "1-3");
+  game.nextRound();
+  assert.equal(game.level.code, "1-4");
+  assert.equal(game.p.weapon, "flare");
+  assert.equal(game.score, score);
+  assert.equal(game.lives, 2);
+  assert.equal(game.fruit, 7);
+  assert.equal(game.checkpoint, 0);
+  game.p.x = game.level.goal + 20;
+  game.p.y = game.level.surface(game.p.x);
+  step(game);
+  assert.equal(game.world.boss.active, true);
+  assert.equal(game.mode, "play");
+  const hp = game.world.boss.hp;
+  game.hurt("fall");
+  step(game, 70);
+  assert.equal(game.level.code, "1-4");
+  assert.equal(game.world.boss.hp, hp);
+  assert.equal(game.checkpoint, 3);
 });

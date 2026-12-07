@@ -8,6 +8,8 @@
     <link rel="icon" href="assets/player-0-0.png" />
     <link rel="stylesheet" href="style.css" />
     <script defer src="level.js"></script>
+    <script defer src="routes.js"></script>
+    <script defer src="campaign.js"></script>
     <script defer src="autoplay.js"></script>
     <script defer src="game.js"></script>
     <script defer src="render.js"></script>
@@ -41,10 +43,10 @@
         <div id="screen" class="screen">
           <div class="cover" id="cover">
             <div class="cover-copy">
-              <span class="stage-label"
-                ><i class="stage-flag" data-icon="flag"></i> AREA 1-1
-                <b></b> 熱帶森林</span
-              >
+              <label class="stage-label" for="round-select">
+                <i class="stage-flag" data-icon="flag"></i>
+                <select id="round-select" aria-label="選擇起始關卡"></select>
+              </label>
               <h1><span>名貓喵布布</span><strong>之冒險島</strong></h1>
               <p class="english-title">MIABUBU'S ADVENTURE ISLAND</p>
               <button class="start" id="start">
@@ -57,7 +59,7 @@
             width="448"
             height="224"
             tabindex="-1"
-            aria-label="第一關遊戲畫面"
+            aria-label="冒險島遊戲畫面"
             hidden
           ></canvas>
           <div id="hud" class="hud" hidden>
@@ -79,6 +81,11 @@
             <button id="pause" class="game-button" aria-label="暫停">
               <i data-icon="pause"></i>
             </button>
+          </div>
+          <div class="round-banner" id="round-banner" hidden></div>
+          <div class="guardian-hud" id="guardian-hud" hidden>
+            <span id="guardian-name"></span
+            ><meter id="guardian-hp" min="0" aria-label="首領體力"></meter>
           </div>
           <div class="overlay" id="overlay" hidden>
             <div class="overlay-box">
@@ -180,7 +187,11 @@
         </button>
       </div>
       <h2>操作指南</h2>
-      <p>穿越熱帶森林的四個路段，跑過 <b>G</b> 牌即可過關。</p>
+      <p>
+        冒險島共有 8 區、32 關。跑過
+        <b>G</b>
+        牌可前往下一關。每區最後一關需要擊敗首領，跳過低空火球，用石斧或火球反擊。
+      </p>
       <dl>
         <div>
           <dt><kbd>←</kbd><kbd>→</kbd> 或 <kbd>A</kbd><kbd>D</kbd></dt>

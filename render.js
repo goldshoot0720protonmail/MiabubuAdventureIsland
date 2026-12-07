@@ -5,9 +5,29 @@ class IslandRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.art = {};
-    const names = [
+    const backdrops = [
       "forest",
       "coast",
+      "ice",
+      "temple",
+      "volcano",
+      "night",
+      "crystal",
+      "sunset",
+      "jungle",
+      "cliffs",
+    ];
+    const names = [
+      ...backdrops,
+      "bat",
+      "octopus",
+      "fish",
+      "coyote",
+      "skull",
+      "icicle",
+      "penguin",
+      "spider",
+      ...guardianNames.map((_, i) => "guardian-" + (i + 1)),
       "apple",
       "banana",
       "grapes",
@@ -44,15 +64,15 @@ class IslandRenderer {
             };
             img.onerror = () => reject(new Error(name));
             img.src =
-              "assets/" +
-              name +
-              (["forest", "coast"].includes(name) ? ".webp" : ".png");
+              "assets/" + name + (backdrops.includes(name) ? ".webp" : ".png");
           }),
       ),
     );
-    this.tile = this.terrainTile();
+    this.tiles = Object.fromEntries(
+      backdrops.map((theme) => [theme, this.terrainTile(theme)]),
+    );
   }
-  terrainTile() {
+  terrainTile(theme) {
     const tile = document.createElement("canvas");
     tile.width = 64;
     tile.height = 112;
@@ -89,7 +109,23 @@ class IslandRenderer {
       rect(x + 4, 3, 3, 3, "#639b25");
       rect(x + 6, 5, 2, 4, "#3c6624");
     }
-    return tile;
+    // Retain the pixel silhouettes while matching the material to the biome.
+    const filters = {
+      ice: "hue-rotate(160deg) saturate(.65) brightness(1.42)",
+      crystal: "hue-rotate(212deg) saturate(.9)",
+      temple: "sepia(.65) saturate(.8)",
+      volcano: "hue-rotate(322deg) saturate(.85) brightness(.7)",
+      night: "hue-rotate(200deg) saturate(.55) brightness(.72)",
+      cliffs: "saturate(.1) brightness(1.26)",
+    };
+    if (!filters[theme]) return tile;
+    const tinted = document.createElement("canvas");
+    tinted.width = tile.width;
+    tinted.height = tile.height;
+    const ctx = tinted.getContext("2d");
+    ctx.filter = filters[theme];
+    ctx.drawImage(tile, 0, 0);
+    return tinted;
   }
   sprite(name, x, bottom, height, flip = false, angle = 0) {
     const im = this.art[name];
@@ -121,6 +157,32 @@ class IslandRenderer {
     c.textAlign = "center";
     c.fillStyle = "#a53836";
     c.fillText(text, x, y - 10);
+  }
+  gate(x, y, closed) {
+    const c = this.ctx;
+    c.save();
+    c.translate(Math.round(x), Math.round(y));
+    c.fillStyle = "#202039";
+    c.fillRect(-27, -60, 54, 60);
+    c.fillStyle = "#66506a";
+    c.fillRect(-29, -62, 58, 9);
+    for (const side of [-25, 16]) {
+      for (let row = 0; row < 6; row++) {
+        const top = -53 + row * 9;
+        c.fillStyle = "#86696e";
+        c.fillRect(side, top, 10, 8);
+        c.fillStyle = "#ccb18c";
+        c.fillRect(side, top, 9, 2);
+      }
+    }
+    c.fillStyle = closed ? "#be6660" : "#79e0c2";
+    c.fillRect(-3, -61, 6, 5);
+    if (closed) {
+      c.fillStyle = "#b78e76";
+      for (let bar = -13; bar <= 13; bar += 6) c.fillRect(bar, -53, 2, 53);
+      c.fillRect(-15, -28, 30, 3);
+    }
+    c.restore();
   }
   resize(g) {
     const box = this.canvas.parentElement.getBoundingClientRect();
@@ -155,50 +217,74 @@ class IslandRenderer {
         c.fillRect(x - cam + 5, y - 3, 33, 5);
       }
     } else {
-      const forest = this.art.forest;
-      if (forest && cam < 3860) {
+      const original = g.level.index === 0;
+      const bg = this.art[g.level.theme],
+        tile = this.tiles[g.level.theme];
+      if (bg && (!original || cam < 3860)) {
         c.save();
         c.beginPath();
-        c.rect(0, 0, 3860 - cam, H);
+        c.rect(0, 0, original ? 3860 - cam : W, H);
         c.clip();
-        const bw = 570,
-          bh = 190,
+        const bh = original ? 190 : H,
+          bw = original ? 570 : Math.round((bh * bg.width) / bg.height),
           origin = -Math.floor(cam * 0.48);
         for (let i = Math.floor(-origin / bw); origin + i * bw < W; i++) {
           const x = origin + i * bw;
           c.save();
           c.translate(x + (i % 2 ? bw : 0), 0);
           if (i % 2) c.scale(-1, 1);
-          c.drawImage(forest, 0, 170 - bh, bw, bh);
+          c.drawImage(bg, 0, original ? 170 - bh : 0, bw, bh);
           c.restore();
         }
         c.restore();
       }
-      for (const x of [4384, 4448, 4544, 4640, 4704])
+      if (g.world.boss && cam + W > g.level.goal - 30)
+        this.gate(
+          g.level.goal - cam,
+          g.level.surface(g.level.goal) - top,
+          g.world.boss.hp > 0,
+        );
+      const totems = original
+        ? [4384, 4448, 4544, 4640, 4704]
+        : g.level.bonusX
+          ? [g.level.bonusX - 18, g.level.bonusX + 18]
+          : [];
+      for (const x of totems)
         if (x > cam - 35 && x < cam + W + 35)
           this.sprite(
             "totem",
             x - cam,
-            IslandLevel.surface(x) - top,
+            g.level.surface(x) - top,
             x % 96 === 0 ? 77 : 57,
           );
       // Two-pixel columns carry the same tiles continuously over the long hillside.
       for (let dx = 0; dx < W; dx += 2) {
         const x = cam + dx;
-        if (!IslandLevel.solid(x)) continue;
-        const y = Math.round(IslandLevel.surface(x) - top),
+        if (!g.level.solid(x)) continue;
+        const y = Math.round(g.level.surface(x) - top),
           tx = Math.floor(x) % 64;
         const sw = Math.min(2, 64 - tx);
-        c.drawImage(this.tile, tx, 0, sw, 112, dx, y, 2, 112);
+        c.drawImage(tile, tx, 0, sw, 112, dx, y, 2, 112);
         for (let sy = y + 112; sy < H; sy += 48)
-          c.drawImage(this.tile, tx, 64, sw, 48, dx, sy, 2, 48);
+          c.drawImage(tile, tx, 64, sw, 48, dx, sy, 2, 48);
       }
       for (const plat of g.world.platforms) {
         const x = Math.round(plat.x - cam),
-          y = Math.round(IslandLevel.platformY(plat, t) - top);
+          y = Math.round(g.level.platformY(plat, t) - top);
         if (x > W || x + plat.w < 0) continue;
         if (plat.spring) {
           this.sprite("spring", x + plat.w / 2, y + 8, 15);
+          continue;
+        }
+        if (plat.cloud) {
+          c.fillStyle = "#5176b2";
+          c.fillRect(x + 3, y + 3, plat.w - 6, 8);
+          c.fillStyle = "#abe8f4";
+          c.fillRect(x, y + 1, plat.w, 6);
+          c.fillStyle = "#fffbed";
+          c.fillRect(x + 2, y, plat.w - 4, 4);
+          for (let n = 4; n < plat.w - 8; n += 13)
+            c.fillRect(x + n, y - 2, 9, 5);
           continue;
         }
         c.fillStyle = "#793945";
@@ -214,13 +300,13 @@ class IslandRenderer {
       }
       for (const [i, x] of [
         16,
-        ...IslandLevel.checkpoints.slice(1),
-        IslandLevel.goal,
+        ...g.level.checkpoints.slice(1),
+        g.level.goal,
       ].entries()) {
         if (x >= cam - 20 && x < cam + W + 20)
           this.sign(
             x - cam,
-            Math.round(IslandLevel.surface(x) - top),
+            Math.round(g.level.surface(x) - top),
             ["S", "2", "3", "4", "G"][i],
           );
       }
@@ -239,6 +325,14 @@ class IslandRenderer {
           bird: 20,
           fire: 23,
           boulder: 26,
+          bat: 18,
+          octopus: 22,
+          fish: 20,
+          coyote: 20,
+          skull: 18,
+          icicle: 23,
+          penguin: 19,
+          spider: 21,
         }[e.kind];
         const bounce = ["snail", "cobra", "fire"].includes(e.kind)
           ? Math.round(Math.sin(t * 9) * 1.3)
@@ -250,6 +344,19 @@ class IslandRenderer {
           height + bounce,
           e.kind === "snail",
           e.kind === "boulder" ? -e.age * 3 : 0,
+        );
+      }
+      const boss = g.world.boss;
+      if (
+        boss?.hp > 0 &&
+        boss.x < cam + W + 45 &&
+        (!boss.flash || Math.floor(boss.flash * 45) % 2 === 0)
+      ) {
+        this.sprite(
+          "guardian-" + boss.area,
+          boss.x - cam,
+          boss.y - top,
+          58 + Math.sin(boss.age * 4),
         );
       }
     }
@@ -265,6 +372,10 @@ class IslandRenderer {
       );
     }
     for (const s of g.shots) {
+      if (s.kind === "ember") {
+        this.sprite("flare", s.x - cam, s.y - top + 6, 13, s.vx < 0);
+        continue;
+      }
       if (s.kind === "venom") {
         c.fillStyle = "#744196";
         c.fillRect(s.x - cam - 3, s.y - top - 2, 6, 4);
