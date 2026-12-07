@@ -137,7 +137,9 @@ jobs:
                 gh release upload "$GITHUB_REF_NAME" "$file"
               fi
             done
-            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --draft=false
+            if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true ]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --draft=false
+            fi
           else
             gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "名貓喵布布之冒險島 $GITHUB_REF_NAME" --notes-file notes.md
           fi
