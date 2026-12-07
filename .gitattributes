@@ -1,3 +1,4 @@
 MiabubuAdventureIsland.mp4 filter=lfs diff=lfs merge=lfs -text
 MiabubuAdventureIsland_part*.mp4 filter=lfs diff=lfs merge=lfs -text
 MiabubuAdventureIsland3.mp4 filter=lfs diff=lfs merge=lfs -text
+MiabubuAdventureIsland3_part*.mp4 filter=lfs diff=lfs merge=lfs -text
