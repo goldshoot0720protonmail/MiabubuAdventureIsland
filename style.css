@@ -405,7 +405,8 @@ main {
   align-items: center;
   gap: 9px;
 }
-.mode-switch {
+.mode-switch,
+#auto-scope {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -416,6 +417,11 @@ main {
   border: 1px solid #46515e;
   border-radius: 3px;
   font-size: 12px;
+}
+#auto-scope {
+  font-family: inherit;
+  cursor: pointer;
+  color-scheme: dark;
 }
 .mode-switch[aria-pressed="true"] {
   color: var(--mint);
@@ -1145,7 +1151,8 @@ dialog .start {
     order: 1;
     flex-basis: 100%;
   }
-  .mode-switch {
+  .mode-switch,
+  #auto-scope {
     flex: 1;
     min-height: 32px;
   }

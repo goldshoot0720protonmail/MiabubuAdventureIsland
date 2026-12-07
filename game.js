@@ -18,6 +18,7 @@ class IslandGame {
     this.width = 448;
     this.keys = keysAtRest();
     this.autoPlay = false;
+    this.autoAdvance = true;
     this.invincible = false;
   }
   setAutoPlay(enabled) {
@@ -159,7 +160,12 @@ class IslandGame {
     this.event("die");
   }
   advance(dt) {
-    if (this.mode === "won" && this.autoPlay && !this.finalRound) {
+    if (
+      this.mode === "won" &&
+      this.autoPlay &&
+      this.autoAdvance &&
+      !this.finalRound
+    ) {
       this.clearWait -= dt;
       if (this.clearWait <= 0) this.nextRound();
       return;

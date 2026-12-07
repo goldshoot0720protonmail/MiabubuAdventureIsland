@@ -93,6 +93,25 @@ test("pausing freezes automatic movement and handing back control clears automat
   assert.equal(game.usedAssistance, false);
 });
 
+test("single-round autoplay stops at the selected finish until continuous play is enabled", () => {
+  const game = new IslandGame(() => {});
+  game.autoAdvance = false;
+  game.setAutoPlay(true);
+  game.start(3, 3);
+  for (let i = 0; i < 6000 && game.mode === "play"; i++) step(game);
+  assert.equal(game.mode, "won");
+  const score = game.score;
+  step(game, 300);
+  assert.equal(game.mode, "won");
+  assert.equal(game.level.code, "1-4");
+  assert.equal(game.score, score);
+  game.autoAdvance = true;
+  step(game, 125);
+  assert.equal(game.mode, "play");
+  assert.equal(game.level.code, "2-1");
+  assert.equal(game.character, 3);
+});
+
 test("the campaign clears all 32 rounds and defeats each guardian with ordinary inputs", () => {
   const completed = [],
     guardians = [];

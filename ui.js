@@ -179,6 +179,14 @@
   const digits = (num) => String(Math.max(0, Math.floor(num))).padStart(6, "0");
   $("record").textContent = digits(record);
   const roundSelect = $("round-select");
+  const autoScope = $("auto-scope");
+  game.autoAdvance = read("autoScope", "continuous") !== "single";
+  autoScope.value = game.autoAdvance ? "continuous" : "single";
+  autoScope.onchange = () => {
+    game.autoAdvance = autoScope.value === "continuous";
+    save("autoScope", autoScope.value);
+    if (game.mode === "won") $("overlay-main").textContent = winButtonText();
+  };
   let group;
   IslandRounds.forEach(([, , name], index) => {
     const area = Math.floor(index / 4) + 1,
@@ -319,6 +327,15 @@
     $("pause").hidden = true;
     $("overlay-main").focus({ preventScroll: true });
   }
+  function singleRoundAutoPlay() {
+    return game.autoPlay && !game.autoAdvance;
+  }
+  function winButtonText() {
+    if (singleRoundAutoPlay()) return "重玩本關";
+    if (game.finalRound) return "重新冒險";
+    const next = game.level.index + 1;
+    return "前往 " + (Math.floor(next / 4) + 1) + "-" + ((next % 4) + 1);
+  }
   function onEvent(e) {
     fx(e);
     if (e === "play") {
@@ -346,7 +363,6 @@
       storeRecord();
       const won = e === "won";
       const ending = won && game.finalRound;
-      const next = won && !ending;
       $("overlay").classList.toggle("ending", ending);
       setOverlay(
         ending ? "ADVENTURE COMPLETE" : won ? "STAGE CLEAR" : "GAME OVER",
@@ -361,16 +377,11 @@
           " 分　／　水果 " +
           game.fruit +
           " 個",
-        next
-          ? "前往 " +
-              (Math.floor((game.level.index + 1) / 4) + 1) +
-              "-" +
-              (((game.level.index + 1) % 4) + 1)
-          : e === "over" && game.hasBee
+        won
+          ? winButtonText()
+          : game.hasBee
             ? "從路標繼續"
-            : ending
-              ? "重新冒險"
-              : "重玩本關",
+            : "重玩本關",
       );
       $("cabinet-status").textContent = won ? "通關完成" : "遊戲結束";
     }
@@ -382,14 +393,21 @@
     if (game.mode === "paused") {
       game.pause();
       $("game").focus({ preventScroll: true });
-    } else if (game.mode === "won" && !game.finalRound) {
+    } else if (
+      game.mode === "won" &&
+      !game.finalRound &&
+      !singleRoundAutoPlay()
+    ) {
       game.nextRound();
       $("game").focus({ preventScroll: true });
     } else if (game.mode === "over" && game.hasBee) {
       game.lives = 3;
       game.spawn();
     } else {
-      roundSelect.value = game.mode === "won" ? "0" : String(game.level.index);
+      roundSelect.value =
+        game.mode === "won" && !singleRoundAutoPlay()
+          ? "0"
+          : String(game.level.index);
       start();
     }
   };
@@ -526,6 +544,7 @@
     held.clear();
     game.setAutoPlay(enabled);
     $("auto-play").setAttribute("aria-pressed", String(enabled));
+    if (game.mode === "won") $("overlay-main").textContent = winButtonText();
   }
   $("auto-play").onclick = (e) => {
     toggleAutoPlay(!game.autoPlay);
@@ -548,7 +567,13 @@
     game.keys = keysAtRest();
   }
   window.addEventListener("keydown", (e) => {
-    if (guide.open || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (
+      guide.open ||
+      e.target === autoScope ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey
+    ) return;
     if (e.code === "Escape" && $("cabinet").classList.contains("expanded")) {
       $("cabinet").classList.remove("expanded");
     }
