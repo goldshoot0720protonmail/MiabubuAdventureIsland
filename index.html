@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#10151d" />
+    <title>名貓喵布布之冒險島</title>
+    <link rel="icon" href="assets/player-0-0.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="level.js"></script>
+    <script defer src="autoplay.js"></script>
+    <script defer src="game.js"></script>
+    <script defer src="render.js"></script>
+    <script defer src="ui.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="mast-inner">
+        <div class="brand">
+          <canvas
+            id="brand-icon"
+            width="24"
+            height="24"
+            aria-hidden="true"
+          ></canvas>
+          <div><strong>ISLAND ARCADE</strong><span>喵布布遊戲室</span></div>
+        </div>
+        <div class="mast-actions">
+          <button id="sound-button" class="quiet" aria-pressed="true">
+            <i data-icon="sound"></i><span>音效開啟</span>
+          </button>
+          <span class="divider"></span>
+          <button id="full-button" class="quiet">
+            <i data-icon="expand"></i><span>全螢幕</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="cabinet" id="cabinet" aria-label="冒險島遊戲機">
+        <div id="screen" class="screen">
+          <div class="cover" id="cover">
+            <div class="cover-copy">
+              <span class="stage-label"
+                ><i class="stage-flag" data-icon="flag"></i> AREA 1-1
+                <b></b> 熱帶森林</span
+              >
+              <h1><span>名貓喵布布</span><strong>之冒險島</strong></h1>
+              <p class="english-title">MIABUBU'S ADVENTURE ISLAND</p>
+              <button class="start" id="start">
+                <i data-icon="play"></i>開始冒險<kbd>ENTER</kbd>
+              </button>
+            </div>
+          </div>
+          <canvas
+            id="game"
+            width="448"
+            height="224"
+            tabindex="-1"
+            aria-label="第一關遊戲畫面"
+            hidden
+          ></canvas>
+          <div id="hud" class="hud" hidden>
+            <div class="life">
+              <img id="life-icon" alt="" /><span id="lives">× 3</span>
+            </div>
+            <div class="hud-center">
+              <span id="score">000000</span>
+              <div
+                class="energy"
+                id="energy"
+                role="meter"
+                aria-label="體力"
+                aria-valuemin="0"
+                aria-valuemax="16"
+                aria-valuenow="16"
+              ></div>
+            </div>
+            <button id="pause" class="game-button" aria-label="暫停">
+              <i data-icon="pause"></i>
+            </button>
+          </div>
+          <div class="overlay" id="overlay" hidden>
+            <div class="overlay-box">
+              <span class="mono overline" id="overlay-kicker"></span>
+              <h2 id="overlay-title"></h2>
+              <p id="overlay-detail"></p>
+              <div class="overlay-actions">
+                <button class="start" id="overlay-main"></button
+                ><button class="outline" id="to-lobby">返回選角</button>
+              </div>
+            </div>
+          </div>
+          <div class="corner tl"></div>
+          <div class="corner tr"></div>
+          <div class="corner bl"></div>
+          <div class="corner br"></div>
+        </div>
+        <div class="deck">
+          <div class="deck-left">
+            <span class="led"></span><span id="cabinet-status">準備就緒</span
+            ><span class="deck-line"></span
+            ><span class="mono deck-area" id="area-readout">AREA 1-1</span>
+          </div>
+          <div class="play-modes" role="group" aria-label="遊玩模式">
+            <button
+              type="button"
+              class="mode-switch"
+              id="auto-play"
+              aria-pressed="false"
+            >
+              <span class="switch-track" aria-hidden="true"></span>自動遊玩
+            </button>
+            <button
+              type="button"
+              class="mode-switch"
+              id="invincible"
+              aria-pressed="false"
+            >
+              <span class="switch-track" aria-hidden="true"></span>測試無敵
+            </button>
+          </div>
+          <div class="record">
+            <i data-icon="trophy"></i><span>最高分</span
+            ><strong id="record" class="mono">000000</strong
+            ><button id="exit-full" class="quiet" aria-label="離開全螢幕">
+              <i data-icon="expand"></i>離開全螢幕
+            </button>
+          </div>
+        </div>
+        <div class="touch-pad" id="touch-pad" hidden>
+          <div>
+            <button data-hold="left" aria-label="向左">◀</button
+            ><button data-hold="right" aria-label="向右">▶</button>
+          </div>
+          <div>
+            <button data-hold="attack">攻擊／跑</button
+            ><button data-hold="jump">跳躍</button>
+          </div>
+        </div>
+      </section>
+      <section class="selection" aria-labelledby="selection-title">
+        <div class="section-heading">
+          <div class="section-name">
+            <i data-icon="players"></i>
+            <h2 id="selection-title">選擇角色</h2>
+            <span class="section-en mono">PLAYER SELECT</span>
+          </div>
+          <span class="selected-info"
+            ><span class="player-tag">1P</span
+            ><span id="selected-name">喵布布</span></span
+          >
+        </div>
+        <div
+          class="roster"
+          id="roster"
+          role="group"
+          aria-label="出戰角色"
+        ></div>
+      </section>
+      <section class="controls" aria-label="操作指南">
+        <button id="help-button">
+          <i data-icon="gamepad"></i>操作指南<i
+            class="help-chevron"
+            data-icon="chevron"
+          ></i>
+        </button>
+        <div class="control-list">
+          <span><kbd>←</kbd><kbd>→</kbd> 移動</span
+          ><span><kbd>Z</kbd> 跳躍</span><span><kbd>X</kbd> 攻擊／加速</span
+          ><span><kbd>ESC</kbd> 暫停</span>
+        </div>
+      </section>
+    </main>
+    <dialog id="guide">
+      <div class="dialog-top">
+        <span class="mono">HOW TO PLAY</span
+        ><button id="close-guide" class="quiet" aria-label="關閉操作指南">
+          <i data-icon="close"></i>
+        </button>
+      </div>
+      <h2>操作指南</h2>
+      <p>穿越熱帶森林的四個路段，跑過 <b>G</b> 牌即可過關。</p>
+      <dl>
+        <div>
+          <dt><kbd>←</kbd><kbd>→</kbd> 或 <kbd>A</kbd><kbd>D</kbd></dt>
+          <dd>左右移動</dd>
+        </div>
+        <div>
+          <dt><kbd>Z</kbd> 或 <kbd>空白鍵</kbd></dt>
+          <dd>跳躍，短按可小跳</dd>
+        </div>
+        <div>
+          <dt><kbd>X</kbd></dt>
+          <dd>投擲武器，按住加速</dd>
+        </div>
+        <div>
+          <dt><kbd>ESC</kbd> 或 <kbd>P</kbd></dt>
+          <dd>暫停／繼續</dd>
+        </div>
+      </dl>
+      <p><b>自動遊玩</b>會操控所選角色。按移動、跳躍或攻擊鍵，即可接手。</p>
+      <p>
+        <b>測試無敵</b
+        >會維持滿體力，碰撞時保住生命與滑板，落坑會回到地面。使用任一模式的分數只計入本局。
+      </p>
+      <div class="guide-items">
+        <p>
+          <img src="assets/apple.png" alt="" />吃水果可以補充持續流失的體力。
+        </p>
+        <p>
+          <img src="assets/egg.png" alt="" />碰蛋可取得道具。第一顆蛋裡有石斧。
+        </p>
+        <p>
+          <img
+            src="assets/skate.png"
+            alt=""
+          />滑板會持續前進，並可抵擋一次碰撞。
+        </p>
+      </div>
+      <button id="guide-ok" class="start">知道了</button>
+    </dialog>
+  </body>
+</html>

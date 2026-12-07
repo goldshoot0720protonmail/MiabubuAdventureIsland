@@ -1,0 +1,513 @@
+"use strict";
+
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const approach = (n, target, amount) => n + clamp(target - n, -amount, amount);
+const gravity = 700;
+const jumpVelocity = (vx) => -279 - Math.min(35, Math.abs(vx) * 0.18);
+const keysAtRest = () => ({
+  left: false,
+  right: false,
+  jump: false,
+  attack: false,
+});
+
+class IslandGame {
+  constructor(event) {
+    this.event = event;
+    this.mode = "lobby";
+    this.width = 448;
+    this.keys = keysAtRest();
+    this.autoPlay = false;
+    this.invincible = false;
+  }
+  setAutoPlay(enabled) {
+    this.autoPlay = enabled;
+    this.keys = keysAtRest();
+    this.autoReleaseAt = Infinity;
+    if (this.p) this.p.buffer = 0;
+    if (enabled && ["play", "paused"].includes(this.mode))
+      this.usedAssistance = true;
+  }
+  setInvincible(enabled) {
+    this.invincible = enabled;
+    if (enabled && ["play", "paused"].includes(this.mode)) {
+      this.usedAssistance = true;
+      this.p.energy = 16;
+      this.p.trip = 0;
+    }
+  }
+  start(character) {
+    this.character = character;
+    this.score = 0;
+    this.lives = 3;
+    this.checkpoint = 0;
+    this.hasBee = false;
+    this.elapsed = 0;
+    this.fruit = 0;
+    this.usedAssistance = this.autoPlay || this.invincible;
+    this.spawn();
+  }
+  spawn() {
+    this.world = IslandLevel.create();
+    const x = IslandLevel.checkpoints[this.checkpoint];
+    this.p = {
+      x,
+      y: IslandLevel.surface(x),
+      vx: 0,
+      vy: 0,
+      face: 1,
+      ground: true,
+      energy: 16,
+      weapon: "",
+      board: false,
+      fairy: 0,
+      shield: 1.25,
+      coyote: 0.08,
+      buffer: 0,
+      cooldown: 0,
+      walk: 0,
+      trip: 0,
+    };
+    if (this.checkpoint > 0)
+      this.world.eggs.push({
+        x: x + 112,
+        y: IslandLevel.surface(x + 112),
+        prize: "axe",
+        hits: 0,
+      });
+    this.bonus = false;
+    this.bonusWait = 0;
+    this.bonusVisited = false;
+    this.t = 0;
+    this.camera = Math.max(0, x - this.width * 0.3);
+    this.viewY = IslandLevel.surface(x) - 168;
+    this.shots = [];
+    this.sparks = [];
+    this.keys = keysAtRest();
+    this.autoReleaseAt = Infinity;
+    this.mode = "play";
+    this.event("play");
+  }
+  press(key) {
+    if (this.mode !== "play") return;
+    if (key === "jump" && !this.keys.jump) this.p.buffer = 0.13;
+    this.keys[key] = true;
+  }
+  release(key) {
+    if (key === "jump" && this.keys.jump && this.p && this.p.vy < -140)
+      this.p.vy = -140;
+    this.keys[key] = false;
+  }
+  pause() {
+    if (this.mode === "play") {
+      this.mode = "paused";
+      this.keys = keysAtRest();
+      this.event("paused");
+    } else if (this.mode === "paused") {
+      this.mode = "play";
+      this.event("play");
+    }
+  }
+  pop(text, x, y, color = "#fff3b3") {
+    this.sparks.push({ text, x, y, color, life: 0.75 });
+  }
+  hurt(cause) {
+    if (this.mode !== "play") return;
+    const p = this.p;
+    if (this.invincible) {
+      if (cause === "fall") {
+        const gap = IslandLevel.gaps.find(
+          ([left, right]) => p.x >= left && p.x < right,
+        );
+        if (gap) p.x = gap[1] + 16;
+        this.land(IslandLevel.surface(p.x));
+        p.vx = 0;
+        p.buffer = 0;
+        p.coyote = 0.085;
+      }
+      return;
+    }
+    if (cause === "hit" && (p.shield > 0 || p.fairy > 0)) return;
+    if (cause === "hit" && p.board) {
+      p.board = false;
+      p.shield = 1.6;
+      this.event("crack");
+      return;
+    }
+    this.lives--;
+    this.mode = "dying";
+    this.deathTimer = 1.1;
+    p.vy = -170;
+    p.vx = 0;
+    this.keys = keysAtRest();
+    this.event("die");
+  }
+  advance(dt) {
+    if (this.mode === "dying") {
+      this.deathTimer -= dt;
+      this.p.vy += 550 * dt;
+      this.p.y += this.p.vy * dt;
+      if (this.deathTimer <= 0) {
+        if (this.lives > 0) this.spawn();
+        else {
+          this.mode = "over";
+          this.event("over");
+        }
+      }
+      return;
+    }
+    if (this.mode !== "play") return;
+    const p = this.p;
+    if (this.autoPlay || this.invincible) this.usedAssistance = true;
+    if (this.autoPlay) driveIslandPlayer(this);
+    this.t += dt;
+    this.elapsed += dt;
+    p.energy = this.invincible
+      ? 16
+      : Math.max(0, p.energy - dt * (this.bonus ? 0 : 0.46));
+    if (!p.energy) {
+      this.hurt("hunger");
+      return;
+    }
+    for (const key of ["fairy", "shield", "cooldown", "buffer", "trip"])
+      p[key] = Math.max(0, p[key] - dt);
+    const dir = Number(this.keys.right) - Number(this.keys.left);
+    const speed = this.keys.attack ? 193 : 132;
+    const target = p.board ? (dir < 0 ? 140 : 212) : dir * speed;
+    p.vx = approach(
+      p.vx,
+      p.trip ? 45 * p.face : target,
+      dt * (dir || p.board ? 720 : 960),
+    );
+    if (Math.abs(p.vx) > 1) p.face = Math.sign(p.vx);
+    if (p.buffer > 0 && p.coyote > 0) {
+      p.vy = jumpVelocity(p.vx);
+      p.ground = false;
+      p.coyote = 0;
+      p.buffer = 0;
+      this.event("jump");
+      if (!this.bonus)
+        for (const egg of this.world.eggs) {
+          if (egg.hidden && Math.abs(egg.x - p.x) < 25) {
+            egg.hidden = false;
+            egg.y -= 28;
+            this.event("secret");
+            this.pop("!", egg.x, egg.y - 18);
+          }
+        }
+    }
+    const oldY = p.y,
+      oldX = p.x;
+    p.x = clamp(
+      p.x + p.vx * dt,
+      this.bonus ? 6 : Math.max(6, this.camera - 22),
+      this.bonus ? 886 : IslandLevel.end,
+    );
+    p.vy = Math.min(500, p.vy + gravity * dt);
+    p.y += p.vy * dt;
+    const floor = this.bonus
+      ? this.bonusFloor(p.x)
+      : IslandLevel.solid(p.x)
+        ? IslandLevel.surface(p.x)
+        : Infinity;
+    p.ground = false;
+    const tolerance = Math.max(1, Math.abs(p.x - oldX) * 0.26 + 0.2);
+    if (p.vy >= 0 && oldY <= floor + tolerance && p.y >= floor)
+      this.land(floor);
+    if (!this.bonus && p.vy >= 0) {
+      for (const plat of this.world.platforms) {
+        if (p.x < plat.x - 3 || p.x > plat.x + plat.w + 3) continue;
+        const y = IslandLevel.platformY(plat, this.t);
+        if (oldY <= y + 1.3 && p.y >= y) {
+          this.land(y);
+          if (plat.spring) {
+            p.vy = -452;
+            p.ground = false;
+            this.event("spring");
+          }
+        }
+      }
+    }
+    p.coyote = p.ground ? 0.085 : Math.max(0, p.coyote - dt);
+    p.walk += Math.abs(p.vx) * dt;
+    if (
+      !this.bonus &&
+      this.keys.attack &&
+      p.weapon &&
+      !p.cooldown &&
+      this.shots.length < 3
+    ) {
+      this.shots.push({
+        x: p.x + p.face * 10,
+        y: p.y - 21,
+        vx: p.face * (p.weapon === "flare" ? 282 : 240),
+        vy: -118,
+        age: 0,
+        kind: p.weapon,
+      });
+      p.cooldown = 0.245;
+      this.event("throw");
+    }
+    if (!this.bonus) this.updateWorld(dt);
+    else if (p.x >= 860 || p.y > 220) {
+      this.leaveBonus();
+      return;
+    }
+    if (this.mode !== "play") return;
+    this.collect(dt);
+    for (const s of this.sparks) {
+      s.life -= dt;
+      s.y -= dt * 23;
+    }
+    this.sparks = this.sparks.filter((s) => s.life > 0);
+    const cameraLimit = (this.bonus ? 900 : IslandLevel.end + 16) - this.width;
+    this.camera = clamp(
+      Math.max(this.camera, p.x - this.width * 0.32),
+      0,
+      Math.max(0, cameraLimit),
+    );
+    const targetY = this.bonus ? 0 : IslandLevel.surface(p.x) - 168;
+    this.viewY += (targetY - this.viewY) * Math.min(1, dt * 10);
+    if (!this.bonus && p.y > this.viewY + 249) this.hurt("fall");
+  }
+  land(y) {
+    this.p.y = y;
+    this.p.ground = true;
+    this.p.vy = 0;
+  }
+  hit(x, bottom, w, h) {
+    const p = this.p;
+    return (
+      Math.abs(x - p.x) < w / 2 + 6 &&
+      p.y > bottom - h + 2 &&
+      p.y - 26 < bottom - 1
+    );
+  }
+  openEgg(e) {
+    e.open = true;
+    this.event("crack");
+    this.world.items.push({
+      kind: e.prize,
+      x: e.x + 8,
+      y: e.y - 10,
+      emerge: 0.1,
+      points: 100,
+    });
+  }
+  defeat(e) {
+    e.dead = true;
+    const points =
+      { snail: 10, bird: 50, cobra: 100, frog: 200, boulder: 100 }[e.kind] ||
+      50;
+    this.score += points;
+    this.pop(String(points), e.x, e.y - 15);
+    this.event("hit");
+  }
+  updateWorld(dt) {
+    const p = this.p,
+      world = this.world;
+    for (let i = 1; i < IslandLevel.checkpoints.length; i++)
+      if (i > this.checkpoint && p.x >= IslandLevel.checkpoints[i]) {
+        this.checkpoint = i;
+        this.event("checkpoint");
+        this.pop("CHECK POINT", p.x, p.y - 40);
+      }
+    for (const e of world.eggs)
+      if (!e.open && !e.hidden && this.hit(e.x, e.y, 16, 18)) this.openEgg(e);
+    for (const stone of world.stones)
+      if (!stone.hit && this.hit(stone.x, stone.y, 10, 10)) {
+        stone.hit = true;
+        if (!this.invincible && p.fairy <= 0) {
+          p.energy = Math.max(0.1, p.energy - 3);
+          p.trip = 0.25;
+          this.event("crack");
+        }
+      }
+    for (const e of world.enemies) {
+      // Keep encounter timing identical on narrow phones and wide desktop displays.
+      if (e.dead || e.x < p.x - 200 || e.x > p.x + 332) continue;
+      e.age += dt;
+      if (e.kind === "snail") e.x -= 20 * dt;
+      if (e.kind === "bird") e.x -= 58 * dt;
+      if (e.kind === "boulder" && e.x - p.x < 150) e.active = true;
+      if (e.kind === "boulder" && e.active) e.x -= 102 * dt;
+      e.y = IslandLevel.surface(e.x);
+      if (e.kind === "bird") e.y -= 35 + Math.sin(e.age * 3) * 19;
+      if (e.kind === "frog" && (e.hp === 1 || p.x > e.home - 90))
+        e.y -= Math.max(0, Math.sin(e.age * 3.6)) * 34;
+      if (!IslandLevel.solid(e.x) && e.kind !== "bird") {
+        e.dead = true;
+        continue;
+      }
+      if (
+        e.kind === "cobra" &&
+        Math.abs(p.x - e.x) < 130 &&
+        (e.wait -= dt) <= 0
+      ) {
+        this.shots.push({
+          kind: "venom",
+          x: e.x,
+          y: e.y - 12,
+          vx: p.x < e.x ? -84 : 84,
+          vy: 0,
+          age: 0,
+        });
+        e.wait = 2.1;
+      }
+      if (
+        this.hit(
+          e.x,
+          e.y,
+          e.kind === "boulder" ? 20 : 13,
+          e.kind === "fire" ? 21 : 16,
+        )
+      ) {
+        if (p.fairy > 0 && e.kind !== "fire") this.defeat(e);
+        else this.hurt("hit");
+        if (this.mode !== "play") return;
+      }
+    }
+    for (const s of this.shots) {
+      s.age += dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.kind === "venom") {
+        if (this.hit(s.x, s.y, 5, 4)) {
+          s.dead = true;
+          this.hurt("hit");
+        }
+        continue;
+      }
+      s.vy += dt * (s.kind === "flare" ? 210 : 335);
+      for (const e of world.enemies)
+        if (
+          !s.dead &&
+          !e.dead &&
+          Math.abs(e.x - s.x) < 13 &&
+          Math.abs(e.y - 9 - s.y) < 13
+        ) {
+          s.dead = true;
+          if (
+            e.kind !== "fire" &&
+            (e.kind !== "boulder" || s.kind === "flare") &&
+            --e.hp <= 0
+          )
+            this.defeat(e);
+        }
+      for (const e of world.eggs)
+        if (
+          !s.dead &&
+          !e.open &&
+          !e.hidden &&
+          Math.abs(e.x - s.x) < 11 &&
+          Math.abs(e.y - 8 - s.y) < 12
+        ) {
+          s.dead = true;
+          if (++e.hits >= 2) this.openEgg(e);
+        }
+      for (const rock of world.stones)
+        if (
+          !s.dead &&
+          !rock.gone &&
+          Math.abs(rock.x - s.x) < 8 &&
+          Math.abs(rock.y - 5 - s.y) < 9
+        ) {
+          s.dead = true;
+          if (s.kind === "flare") {
+            rock.gone = true;
+            rock.hit = true;
+          }
+        }
+      if (IslandLevel.solid(s.x) && s.y > IslandLevel.surface(s.x))
+        s.dead = true;
+    }
+    this.shots = this.shots.filter(
+      (s) => !s.dead && s.age < 2 && Math.abs(s.x - p.x) < this.width,
+    );
+    if (
+      Math.abs(p.x - 4688) < 24 &&
+      Math.abs(p.vx) < 2 &&
+      p.ground &&
+      !this.bonusVisited
+    ) {
+      this.bonusWait += dt;
+      if (this.bonusWait > 0.65) this.enterBonus();
+    } else this.bonusWait = 0;
+    if (!this.bonus && p.x > IslandLevel.goal + 13 && p.ground) {
+      this.mode = "won";
+      this.score += Math.ceil(p.energy) * 50;
+      this.keys = keysAtRest();
+      this.event("won");
+    }
+  }
+  collect(dt) {
+    const p = this.p;
+    const items = this.bonus ? this.bonusItems : this.world.items;
+    for (const item of items) {
+      if (item.taken) continue;
+      if (item.emerge > 0) {
+        item.emerge -= dt;
+        continue;
+      }
+      if (
+        !this.hit(item.x, item.y + 8, item.food ? 14 : 24, item.food ? 16 : 27)
+      )
+        continue;
+      item.taken = true;
+      this.score += item.points;
+      if (item.food) {
+        p.energy = Math.min(16, p.energy + item.food);
+        this.fruit++;
+        this.event("fruit");
+      } else {
+        if (item.kind === "axe" || item.kind === "flare") p.weapon = item.kind;
+        if (item.kind === "skate") p.board = true;
+        if (item.kind === "fairy") p.fairy = 10;
+        if (item.kind === "milk") p.energy = 16;
+        if (item.kind === "bee") this.hasBee = true;
+        this.event("power");
+      }
+      this.pop("+" + item.points, item.x, item.y - 10);
+    }
+  }
+  bonusFloor(x) {
+    const tile = Math.floor(x / 60);
+    return x % 60 < 46 || x < 66 || x > 805
+      ? 155 - Math.round(Math.sin(tile * 0.7) * 16)
+      : Infinity;
+  }
+  enterBonus() {
+    this.bonus = true;
+    this.bonusVisited = true;
+    this.camera = 0;
+    this.viewY = 0;
+    this.shots = [];
+    this.sparks = [];
+    Object.assign(this.p, { x: 22, y: 120, vx: 0, vy: 0, ground: false });
+    this.bonusItems = Array.from({ length: 14 }, (_, i) => ({
+      kind: ["apple", "grapes", "banana"][i % 3],
+      x: 62 + i * 58,
+      y: 97 + Math.sin(i) * 12,
+      food: 2,
+      points: 500,
+    }));
+    this.event("secret");
+  }
+  leaveBonus() {
+    this.bonus = false;
+    this.checkpoint = 3;
+    this.shots = [];
+    this.sparks = [];
+    const x = IslandLevel.checkpoints[3];
+    Object.assign(this.p, {
+      x,
+      y: IslandLevel.surface(x),
+      vy: 0,
+      ground: true,
+      shield: 1.5,
+    });
+    this.camera = x - this.width * 0.32;
+    this.viewY = IslandLevel.surface(x) - 168;
+    this.event("checkpoint");
+  }
+}

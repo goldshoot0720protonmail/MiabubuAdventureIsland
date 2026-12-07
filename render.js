@@ -1,0 +1,316 @@
+"use strict";
+
+class IslandRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d", { alpha: false });
+    this.art = {};
+    const names = [
+      "forest",
+      "coast",
+      "apple",
+      "banana",
+      "grapes",
+      "pineapple",
+      "egg",
+      "axe",
+      "skate",
+      "fairy",
+      "snail",
+      "cobra",
+      "stone",
+      "milk",
+      "flare",
+      "bird",
+      "frog",
+      "fire",
+      "boulder",
+      "totem",
+      "spring",
+      "pot",
+      "bee",
+    ];
+    for (let id = 0; id < 6; id++)
+      for (let pose = 0; pose < 4; pose++)
+        names.push("player-" + id + "-" + pose);
+    this.ready = Promise.all(
+      names.map(
+        (name) =>
+          new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+              this.art[name] = img;
+              resolve();
+            };
+            img.onerror = () => reject(new Error(name));
+            img.src =
+              "assets/" +
+              name +
+              (["forest", "coast"].includes(name) ? ".webp" : ".png");
+          }),
+      ),
+    );
+    this.tile = this.terrainTile();
+  }
+  terrainTile() {
+    const tile = document.createElement("canvas");
+    tile.width = 64;
+    tile.height = 112;
+    const c = tile.getContext("2d");
+    const rect = (x, y, w, h, color) => {
+      c.fillStyle = color;
+      c.fillRect(x, y, w, h);
+    };
+    rect(0, 0, 64, 112, "#673720");
+    for (let r = 0; r < 6; r++)
+      for (let col = -1; col < 4; col++) {
+        const x = col * 24 + (r % 2) * 11,
+          y = 28 + r * 16;
+        rect(x + 3, y, 16, 14, "#9f4c25");
+        rect(x + 1, y + 3, 21, 9, "#b55c29");
+        rect(x + 3, y + 2, 16, 9, "#e78b39");
+        rect(x + 5, y + 1, 11, 3, "#ffad4c");
+        rect(x + 2, y + 6, 3, 5, "#f6a543");
+        rect(x + 10, y + 11, 10, 2, "#bd622d");
+      }
+    rect(0, 6, 64, 19, "#be672d");
+    rect(0, 8, 64, 12, "#f5a13e");
+    for (let i = 0; i < 32; i++) {
+      const x = (i * 23) % 64,
+        y = 11 + ((i * 11) % 10);
+      rect(x, y, 2, 3 + (i % 3), "#d88232");
+      rect(x + 1, y - 1, 1, 3, "#ffd15c");
+    }
+    for (let x = -3; x < 64; x += 8) {
+      rect(x, 1, 9, 7, "#243e27");
+      rect(x + 2, 0, 7, 8, "#304c23");
+      rect(x + 1, 1, 6, 4, "#85bd2e");
+      rect(x + 2, 0, 4, 2, "#bde94c");
+      rect(x + 4, 3, 3, 3, "#639b25");
+      rect(x + 6, 5, 2, 4, "#3c6624");
+    }
+    return tile;
+  }
+  sprite(name, x, bottom, height, flip = false, angle = 0) {
+    const im = this.art[name];
+    if (!im) return;
+    const w = Math.round((height * im.width) / im.height),
+      h = Math.round(height);
+    const c = this.ctx;
+    c.save();
+    c.translate(Math.round(x), Math.round(bottom - h / 2));
+    if (flip) c.scale(-1, 1);
+    if (angle) c.rotate(angle);
+    c.drawImage(im, -Math.round(w / 2), -Math.round(h / 2), w, h);
+    c.restore();
+  }
+  sign(x, y, text) {
+    const c = this.ctx;
+    c.fillStyle = "#663f2d";
+    c.fillRect(x - 2, y - 17, 4, 17);
+    c.fillStyle = "#efd393";
+    c.fillRect(x - 1, y - 16, 1, 16);
+    c.fillStyle = "#663342";
+    c.fillRect(x - 10, y - 23, 20, 15);
+    c.fillRect(x - 8, y - 25, 16, 19);
+    c.fillStyle = "#de6748";
+    c.fillRect(x - 9, y - 22, 18, 13);
+    c.fillStyle = "#fff0c8";
+    c.fillRect(x - 7, y - 21, 14, 11);
+    c.font = "12px Arcade, monospace";
+    c.textAlign = "center";
+    c.fillStyle = "#a53836";
+    c.fillText(text, x, y - 10);
+  }
+  resize(g) {
+    const box = this.canvas.parentElement.getBoundingClientRect();
+    const w = clamp(
+      Math.round((224 * box.width) / Math.max(1, box.height)),
+      245,
+      850,
+    );
+    if (this.canvas.width !== w) this.canvas.width = w;
+    g.width = w;
+  }
+  draw(g) {
+    const c = this.ctx,
+      W = this.canvas.width,
+      H = 224,
+      cam = Math.floor(g.camera),
+      top = Math.floor(g.viewY),
+      t = g.t,
+      p = g.p;
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = "#08dfd3";
+    c.fillRect(0, 0, W, H);
+    if (g.bonus) {
+      const img = this.art.coast;
+      if (img) c.drawImage(img, 0, 0, W, H);
+      for (let x = 0; x < 900; x += 60) {
+        const y = g.bonusFloor(x + 4);
+        c.fillStyle = "#6dc0e2";
+        c.fillRect(x - cam, y, 47, 8);
+        c.fillStyle = "#fffbed";
+        c.fillRect(x - cam - 1, y, 47, 4);
+        c.fillRect(x - cam + 5, y - 3, 33, 5);
+      }
+    } else {
+      const forest = this.art.forest;
+      if (forest && cam < 3860) {
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, 3860 - cam, H);
+        c.clip();
+        const bw = 570,
+          bh = 190,
+          origin = -Math.floor(cam * 0.48);
+        for (let i = Math.floor(-origin / bw); origin + i * bw < W; i++) {
+          const x = origin + i * bw;
+          c.save();
+          c.translate(x + (i % 2 ? bw : 0), 0);
+          if (i % 2) c.scale(-1, 1);
+          c.drawImage(forest, 0, 170 - bh, bw, bh);
+          c.restore();
+        }
+        c.restore();
+      }
+      for (const x of [4384, 4448, 4544, 4640, 4704])
+        if (x > cam - 35 && x < cam + W + 35)
+          this.sprite(
+            "totem",
+            x - cam,
+            IslandLevel.surface(x) - top,
+            x % 96 === 0 ? 77 : 57,
+          );
+      // Two-pixel columns carry the same tiles continuously over the long hillside.
+      for (let dx = 0; dx < W; dx += 2) {
+        const x = cam + dx;
+        if (!IslandLevel.solid(x)) continue;
+        const y = Math.round(IslandLevel.surface(x) - top),
+          tx = Math.floor(x) % 64;
+        const sw = Math.min(2, 64 - tx);
+        c.drawImage(this.tile, tx, 0, sw, 112, dx, y, 2, 112);
+        for (let sy = y + 112; sy < H; sy += 48)
+          c.drawImage(this.tile, tx, 64, sw, 48, dx, sy, 2, 48);
+      }
+      for (const plat of g.world.platforms) {
+        const x = Math.round(plat.x - cam),
+          y = Math.round(IslandLevel.platformY(plat, t) - top);
+        if (x > W || x + plat.w < 0) continue;
+        if (plat.spring) {
+          this.sprite("spring", x + plat.w / 2, y + 8, 15);
+          continue;
+        }
+        c.fillStyle = "#793945";
+        c.fillRect(x, y, plat.w, 12);
+        for (let n = 0; n < plat.w; n += 8) {
+          c.fillStyle = "#e77260";
+          c.fillRect(x + n + 1, y + 1, 6, 8);
+          c.fillStyle = "#ffbe89";
+          c.fillRect(x + n + 1, y, 6, 2);
+          c.fillStyle = "#b4534f";
+          c.fillRect(x + n + 2, y + 9, 5, 3);
+        }
+      }
+      for (const [i, x] of [
+        16,
+        ...IslandLevel.checkpoints.slice(1),
+        IslandLevel.goal,
+      ].entries()) {
+        if (x >= cam - 20 && x < cam + W + 20)
+          this.sign(
+            x - cam,
+            Math.round(IslandLevel.surface(x) - top),
+            ["S", "2", "3", "4", "G"][i],
+          );
+      }
+      for (const stone of g.world.stones)
+        if (!stone.gone && stone.x > cam - 15 && stone.x < cam + W + 15)
+          this.sprite("stone", stone.x - cam, stone.y - top, 13);
+      for (const e of g.world.eggs)
+        if (!e.hidden && !e.open && e.x > cam - 20 && e.x < cam + W + 20)
+          this.sprite("egg", e.x - cam, e.y - top, 20);
+      for (const e of g.world.enemies) {
+        if (e.dead || e.x < cam - 24 || e.x > cam + W + 24) continue;
+        const height = {
+          frog: 19,
+          snail: 16,
+          cobra: 24,
+          bird: 20,
+          fire: 23,
+          boulder: 26,
+        }[e.kind];
+        const bounce = ["snail", "cobra", "fire"].includes(e.kind)
+          ? Math.round(Math.sin(t * 9) * 1.3)
+          : 0;
+        this.sprite(
+          e.kind,
+          e.x - cam,
+          e.y - top,
+          height + bounce,
+          e.kind === "snail",
+          e.kind === "boulder" ? -e.age * 3 : 0,
+        );
+      }
+    }
+    const items = g.bonus ? g.bonusItems : g.world.items;
+    for (const item of items) {
+      if (item.taken || item.x < cam - 25 || item.x > cam + W + 25) continue;
+      const wave = Math.sin(t * 4 + item.x) * 1.5;
+      this.sprite(
+        item.kind,
+        item.x - cam,
+        item.y + 7 - top + wave + (item.emerge || 0) * 19,
+        item.food ? 15 : 18,
+      );
+    }
+    for (const s of g.shots) {
+      if (s.kind === "venom") {
+        c.fillStyle = "#744196";
+        c.fillRect(s.x - cam - 3, s.y - top - 2, 6, 4);
+        continue;
+      }
+      this.sprite(
+        s.kind,
+        s.x - cam,
+        s.y - top + 6,
+        13,
+        false,
+        s.age * 13 * Math.sign(s.vx),
+      );
+    }
+    const px = p.x - cam,
+      py = p.y - top;
+    const pose =
+      g.mode === "dying" || !p.ground
+        ? 3
+        : p.board || Math.abs(p.vx) < 8
+          ? 0
+          : 1 + (Math.floor(p.walk / 11) % 2);
+    if (p.shield < 0.01 || Math.floor(p.shield * 12) % 2 === 0 || g.t < 0.35) {
+      if (p.board) this.sprite("skate", px, py + 2, 10);
+      this.sprite(
+        "player-" + g.character + "-" + pose,
+        px,
+        py - (p.board ? 6 : 0),
+        p.trip ? 29 : 35,
+        p.face < 0,
+      );
+    }
+    if (p.fairy > 0)
+      this.sprite(
+        "fairy",
+        px - p.face * (17 + Math.sin(t * 6) * 3),
+        py - 25 + Math.sin(t * 5) * 5,
+        15,
+      );
+    c.textAlign = "center";
+    c.font = "9px Arcade, monospace";
+    for (const s of g.sparks) {
+      c.fillStyle = "#352942";
+      c.fillText(s.text, s.x - cam + 1, s.y - top + 1);
+      c.fillStyle = s.color;
+      c.fillText(s.text, s.x - cam, s.y - top);
+    }
+  }
+}
