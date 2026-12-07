@@ -90,7 +90,9 @@
     }
   };
   let selected = clamp(parseInt(read("player", "0"), 10) || 0, 0, 5);
-  let record = Math.max(0, Number(read("record", "0")) || 0),
+  let edition = read("edition", "1") === "3" ? 3 : 1;
+  const recordKey = () => edition === 3 ? "recordIII" : "record";
+  let record = Math.max(0, Number(read(recordKey(), "0")) || 0),
     sound = read("sound", "on") !== "off";
   let audio,
     beat = 0,
@@ -187,24 +189,63 @@
     save("autoScope", autoScope.value);
     if (game.mode === "won") $("overlay-main").textContent = winButtonText();
   };
-  let group;
+  const firstRounds = document.createDocumentFragment();
+  let group, firstStage = "0";
   IslandRounds.forEach(([, , name], index) => {
     const area = Math.floor(index / 4) + 1,
       round = (index % 4) + 1;
     if (round === 1) {
       group = document.createElement("optgroup");
       group.label = "第 " + area + " 區";
-      roundSelect.append(group);
+      firstRounds.append(group);
     }
     group.append(new Option("AREA " + area + "-" + round + "　" + name, index));
   });
   roundSelect.onchange = () => {
     $("area-readout").textContent =
-      "AREA " +
+      (edition === 3 ? "III · AREA " : "AREA ") +
       (Math.floor(roundSelect.selectedIndex / 4) + 1) +
       "-" +
       ((roundSelect.selectedIndex % 4) + 1);
   };
+  const stock = Object.fromEntries(["axe", "magma"].map(kind => [
+    kind, clamp(parseInt(read("stockIII." + kind, "0"), 10) || 0, 0, 99),
+  ]));
+  function updateGear() {
+    for (const kind of Object.keys(stock)) {
+      $("stock-" + kind).textContent = "× " + stock[kind];
+      $("gear-" + kind).disabled = stock[kind] === 0;
+      if (!stock[kind]) $("gear-" + kind).checked = false;
+    }
+  }
+  function changeStock(kind, delta) {
+    stock[kind] = clamp(stock[kind] + delta, 0, 99);
+    save("stockIII." + kind, stock[kind]);
+  }
+  function showEdition(value) {
+    if (game.mode !== "lobby") return;
+    if (edition === 1 && roundSelect.options.length) firstStage = roundSelect.value;
+    edition = value;
+    save("edition", edition);
+    generation++;
+    $("start").disabled = false;
+    const third = edition === 3;
+    $("edition-one").setAttribute("aria-pressed", String(!third));
+    $("edition-three").setAttribute("aria-pressed", String(third));
+    $("edition-mark").hidden = $("guide-third").hidden = $("third-gear").hidden = !third;
+    $("guide-first").hidden = third;
+    $("cover").classList.toggle("third", third);
+    const coast = new Option("AREA 1-1　海岸交鋒", "0");
+    roundSelect.replaceChildren(third ? coast : firstRounds.cloneNode(true));
+    roundSelect.value = third ? "0" : firstStage;
+    roundSelect.onchange();
+    record = Math.max(0, Number(read(recordKey(), "0")) || 0);
+    $("record").textContent = digits(record);
+    updateGear();
+  }
+  $("edition-one").onclick = () => showEdition(1);
+  $("edition-three").onclick = () => showEdition(3);
+  showEdition(edition);
   function updateSound() {
     const btn = $("sound-button");
     btn.setAttribute("aria-pressed", String(sound));
@@ -275,7 +316,7 @@
   function showHud() {
     const ticks = Math.ceil(game.p.energy),
       area =
-        "AREA " +
+        (edition === 3 ? "III · AREA " : "AREA ") +
         game.level.code +
         " · " +
         (game.bonus ? "BONUS" : game.checkpoint + 1 + "/4");
@@ -314,7 +355,7 @@
   function storeRecord() {
     if (!game.usedAssistance && game.score > record) {
       record = game.score;
-      save("record", record);
+      save(recordKey(), record);
       $("record").textContent = digits(record);
     }
   }
@@ -331,7 +372,7 @@
     return game.autoPlay && !game.autoAdvance;
   }
   function winButtonText() {
-    if (singleRoundAutoPlay()) return "重玩本關";
+    if (singleRoundAutoPlay() || edition === 3) return "重玩本關";
     if (game.finalRound) return "重新冒險";
     const next = game.level.index + 1;
     return "前往 " + (Math.floor(next / 4) + 1) + "-" + ((next % 4) + 1);
@@ -362,14 +403,19 @@
     if (e === "won" || e === "over") {
       storeRecord();
       const won = e === "won";
-      const ending = won && game.finalRound;
+      const ending = won && game.finalRound && edition === 1;
+      if (won && edition === 3) {
+        if (game.p.weapon === "axe") changeStock("axe", 1);
+        if (game.p.mount === "magma") changeStock("magma", 1);
+        updateGear();
+      }
       $("overlay").classList.toggle("ending", ending);
       setOverlay(
         ending ? "ADVENTURE COMPLETE" : won ? "STAGE CLEAR" : "GAME OVER",
         ending
           ? "冒險島全破！"
           : won
-            ? "第 " + game.level.code + " 關通關！"
+            ? (edition === 3 ? "三代 " : "第 ") + game.level.code + " 關通關！"
             : "冒險結束",
         people[selected][0] +
           "　／　" +
@@ -440,12 +486,23 @@
     if (ticket !== generation) return;
     cancelAnimationFrame(frame);
     $("cover").hidden = true;
+    $("third-gear").hidden = true;
     $("game").hidden = false;
     $("hud").hidden = false;
     $("touch-pad").hidden = false;
     $("screen").classList.add("playing");
     renderer.resize(game);
-    game.start(selected, Number(roundSelect.value));
+    const gear = {};
+    if (edition === 3) {
+      for (const [slot, kind] of [["weapon", "axe"], ["mount", "magma"]]) {
+        if (stock[kind] && $("gear-" + kind).checked) {
+          gear[slot] = kind;
+          changeStock(kind, -1);
+        }
+      }
+      updateGear();
+    }
+    game.start(selected, Number(roundSelect.value), edition, gear);
     $("start").disabled = false;
     $("game").focus({ preventScroll: true });
     beat = 0;
@@ -464,6 +521,7 @@
     game.mode = "lobby";
     game.keys = keysAtRest();
     $("cover").hidden = false;
+    $("third-gear").hidden = edition !== 3;
     $("overlay").hidden = true;
     $("game").hidden = true;
     $("hud").hidden = true;

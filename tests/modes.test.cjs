@@ -8,6 +8,7 @@ const source = [
   "level.js",
   "routes.js",
   "campaign.js",
+  "third.js",
   "autoplay.js",
   "game.js",
 ]
@@ -37,6 +38,35 @@ test("automatic input clears the stage from every checkpoint, with either protec
       assert.ok(game.fruit > 0);
     }
   }
+});
+
+test("the third-edition coast clears the surf course and awards a rideable fire dinosaur", () => {
+  const game = new IslandGame(() => {});
+  game.setAutoPlay(true);
+  game.start(5, 0, 3);
+  let surf = false, rode = false, flame = false;
+  for (let i = 0; i < 6000 && game.mode === "play"; i++) {
+    step(game);
+    surf ||= game.bonus;
+    rode ||= game.p.mount === "magma";
+    flame ||= game.shots.some((shot) => shot.kind === "breath");
+  }
+  assert.deepEqual([surf, rode, flame], [true, true, true]);
+  assert.equal(game.mode, "won");
+  assert.equal(game.lives, 3);
+  step(game, 300);
+  assert.equal(game.level.name, "海岸交鋒");
+  assert.equal(game.character, 5);
+  game.start(2, 0, 3, { weapon: "axe", mount: "magma" });
+  game.p.shield = 0;
+  game.hurt("hit");
+  assert.equal(game.lives, 3);
+  assert.equal(game.p.mount, "");
+  assert.equal(game.p.weapon, "axe");
+  game.start(2);
+  assert.equal(game.level.name, "熱帶森林");
+  assert.equal(game.p.weapon, "");
+  assert.equal(game.p.mount, "");
 });
 
 test("test protection keeps equipment and rescues a fall without resetting the level", () => {

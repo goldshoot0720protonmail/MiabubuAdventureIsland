@@ -214,6 +214,21 @@ main {
   border: 1px solid #4b8a8d;
   padding: 6px 10px;
 }
+.editions { display: inline-flex; gap: 3px; padding: 3px; margin-bottom: 8px; border-radius: 4px; background: #122437eb; }
+.editions button { padding: 4px 14px; color: #dcf3ed; background: transparent; border-radius: 2px; font-weight: 700; }
+.editions button[aria-pressed="true"] { background: #9be7ca; color: #123731; }
+.cover.third { background-image: url("assets/coast.webp"); }
+.cover.third:before { background: linear-gradient(90deg,#122839d9, #16333d7a 48%, transparent 80%); }
+.cover.third:after { inset: 18% 4% 10% 53%; background: url("assets/magma.png") center / contain no-repeat; }
+#edition-mark { font-size: .65em; }
+@media (max-width: 650px) {
+  .cover.third:after { inset: 55% 2% 0 60%; }
+}
+.third-gear { margin: 7px 6px 0; border: 1px solid #465461; padding: 6px 12px 9px; color: #e7ede5; font-size: 13px; }
+.third-gear legend { padding: 0 5px; color: var(--mint); }
+.third-gear label { display: inline-flex; align-items: center; gap: 4px; margin-right: 14px; }
+.third-gear input { accent-color: var(--mint); }
+.third-gear > span { color: #c2cbd1; font-size: 12px; }
 .stage-label .stage-flag {
   width: 14px;
   height: 14px;

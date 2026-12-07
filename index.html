@@ -10,6 +10,7 @@
     <script defer src="level.js"></script>
     <script defer src="routes.js"></script>
     <script defer src="campaign.js"></script>
+    <script defer src="third.js"></script>
     <script defer src="autoplay.js"></script>
     <script defer src="game.js"></script>
     <script defer src="render.js"></script>
@@ -43,11 +44,15 @@
         <div id="screen" class="screen">
           <div class="cover" id="cover">
             <div class="cover-copy">
+              <div class="editions" role="group" aria-label="選擇遊戲版本">
+                <button type="button" id="edition-one" aria-pressed="true">一代</button>
+                <button type="button" id="edition-three" aria-pressed="false">三代</button>
+              </div>
               <label class="stage-label" for="round-select">
                 <i class="stage-flag" data-icon="flag"></i>
                 <select id="round-select" aria-label="選擇起始關卡"></select>
               </label>
-              <h1><span>名貓喵布布</span><strong>之冒險島</strong></h1>
+              <h1><span>名貓喵布布</span><strong>之冒險島<small id="edition-mark" hidden> III</small></strong></h1>
               <p class="english-title">MIABUBU'S ADVENTURE ISLAND</p>
               <button class="start" id="start">
                 <i data-icon="play"></i>開始冒險<kbd>ENTER</kbd>
@@ -103,6 +108,12 @@
           <div class="corner bl"></div>
           <div class="corner br"></div>
         </div>
+        <fieldset class="third-gear" id="third-gear" hidden>
+          <legend>出發裝備</legend>
+          <label><input type="checkbox" id="gear-axe">石斧 <span id="stock-axe"></span></label>
+          <label><input type="checkbox" id="gear-magma">炎龍 <span id="stock-magma"></span></label>
+          <span>通關時攜帶的裝備可留給下一次出發。</span>
+        </fieldset>
         <div class="deck">
           <div class="deck-left">
             <span class="led"></span><span id="cabinet-status">準備就緒</span
@@ -191,11 +202,12 @@
         </button>
       </div>
       <h2>操作指南</h2>
-      <p>
+      <p id="guide-first">
         冒險島共有 8 區、32 關。跑過
         <b>G</b>
         牌可前往下一關。每區最後一關需要擊敗首領，跳過低空火球，用石斧或火球反擊。
       </p>
+      <p id="guide-third" hidden>三代開放 1-1 海岸交鋒。打開蛋取得石斧或炎龍，騎乘時按 X 噴火。在第一顆石頭前跳起可發現藏有衝浪鑰匙的蛋；進入獎勵區後，按跳躍越過浪隙。</p>
       <dl>
         <div>
           <dt><kbd>←</kbd><kbd>→</kbd> 或 <kbd>A</kbd><kbd>D</kbd></dt>

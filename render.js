@@ -40,6 +40,7 @@ class IslandRenderer {
       "cobra",
       "stone",
       "milk",
+      "magma",
       "flare",
       "bird",
       "frog",
@@ -71,6 +72,7 @@ class IslandRenderer {
     this.tiles = Object.fromEntries(
       backdrops.map((theme) => [theme, this.terrainTile(theme)]),
     );
+    this.tiles.sand = this.terrainTile("sand");
   }
   terrainTile(theme) {
     const tile = document.createElement("canvas");
@@ -81,6 +83,16 @@ class IslandRenderer {
       c.fillStyle = color;
       c.fillRect(x, y, w, h);
     };
+    if (theme === "sand") {
+      rect(0, 0, 64, 112, "#d89052");
+      rect(0, 0, 64, 15, "#edba73");
+      rect(0, 0, 64, 4, "#ffe8a6");
+      for (let i = 0; i < 94; i++) {
+        const x = (i * 23) % 64, y = 4 + (i * 37) % 106;
+        rect(x, y, 2 + i % 4, 1, i % 3 ? "#f7c587" : "#ad7354");
+      }
+      return tile;
+    }
     rect(0, 0, 64, 112, "#673720");
     for (let r = 0; r < 6; r++)
       for (let col = -1; col < 4; col++) {
@@ -128,6 +140,19 @@ class IslandRenderer {
     return tinted;
   }
   sprite(name, x, bottom, height, flip = false, angle = 0) {
+    if (name === "surf-key") {
+      const c = this.ctx;
+      c.save();
+      c.translate(Math.round(x), Math.round(bottom - height / 2));
+      c.fillStyle = "#663848";
+      c.fillRect(-9, -6, 10, 11); c.fillRect(-1, -2, 12, 5);
+      c.fillStyle = "#ffe18b";
+      c.fillRect(-7, -4, 6, 7); c.fillRect(0, -1, 10, 3);
+      c.fillStyle = "#804a49"; c.fillRect(-5, -2, 3, 3);
+      c.fillStyle = "#f3b74c"; c.fillRect(7, 1, 3, 4);
+      c.restore();
+      return;
+    }
     const im = this.art[name];
     if (!im) return;
     const w = Math.round((height * im.width) / im.height),
@@ -208,7 +233,14 @@ class IslandRenderer {
     if (g.bonus) {
       const img = this.art.coast;
       if (img) c.drawImage(img, 0, 0, W, H);
-      for (let x = 0; x < 900; x += 60) {
+      if (g.level.edition === 3) {
+        for (let x = cam; x < cam + W; x += 3) {
+          const y = g.bonusFloor(x);
+          if (!Number.isFinite(y)) continue;
+          c.fillStyle = "#248cae"; c.fillRect(x - cam, y, 3, H - y);
+          c.fillStyle = "#9af5ed"; c.fillRect(x - cam, y, 3, 3);
+        }
+      } else for (let x = 0; x < 900; x += 60) {
         const y = g.bonusFloor(x + 4);
         c.fillStyle = "#6dc0e2";
         c.fillRect(x - cam, y, 47, 8);
@@ -217,9 +249,9 @@ class IslandRenderer {
         c.fillRect(x - cam + 5, y - 3, 33, 5);
       }
     } else {
-      const original = g.level.index === 0;
+      const original = g.level.index === 0 && g.level.edition !== 3;
       const bg = this.art[g.level.theme],
-        tile = this.tiles[g.level.theme];
+        tile = g.level.edition === 3 ? this.tiles.sand : this.tiles[g.level.theme];
       if (bg && (!original || cam < 3860)) {
         c.save();
         c.beginPath();
@@ -372,6 +404,10 @@ class IslandRenderer {
       );
     }
     for (const s of g.shots) {
+      if (s.kind === "breath") {
+        this.sprite("flare", s.x - cam, s.y - top + 5, 16, s.vx < 0);
+        continue;
+      }
       if (s.kind === "ember") {
         this.sprite("flare", s.x - cam, s.y - top + 6, 13, s.vx < 0);
         continue;
@@ -399,12 +435,18 @@ class IslandRenderer {
           ? 0
           : 1 + (Math.floor(p.walk / 11) % 2);
     if (p.shield < 0.01 || Math.floor(p.shield * 12) % 2 === 0 || g.t < 0.35) {
-      if (p.board) this.sprite("skate", px, py + 2, 10);
+      const surfing = g.bonus && g.level.edition === 3;
+      if (surfing) {
+        c.fillStyle = "#623846"; c.fillRect(px - 14, py - 3, 28, 5);
+        c.fillStyle = "#ffcd72"; c.fillRect(px - 16, py - 4, 32, 3);
+      } else if (p.mount) {
+        this.sprite(p.mount, px, py + 1, 27 + (p.ground ? Math.sin(p.walk / 6) : 0), p.face < 0);
+      } else if (p.board) this.sprite("skate", px, py + 2, 10);
       this.sprite(
         "player-" + g.character + "-" + pose,
         px,
-        py - (p.board ? 6 : 0),
-        p.trip ? 29 : 35,
+        py - (surfing ? 3 : p.mount ? 12 : p.board ? 6 : 0),
+        p.mount && !surfing ? 26 : p.trip ? 29 : 35,
         p.face < 0,
       );
     }

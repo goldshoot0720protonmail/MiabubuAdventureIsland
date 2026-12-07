@@ -39,8 +39,8 @@ class IslandGame {
       this.p.trip = 0;
     }
   }
-  start(character, stage = 0) {
-    this.level = createIslandRound(stage);
+  start(character, stage = 0, edition = 1, gear = {}) {
+    this.level = edition === 3 ? createThirdCoast() : createIslandRound(stage);
     this.character = character;
     this.score = 0;
     this.lives = 3;
@@ -49,10 +49,10 @@ class IslandGame {
     this.elapsed = 0;
     this.fruit = 0;
     this.usedAssistance = this.autoPlay || this.invincible;
-    this.spawn();
+    this.spawn(edition === 3 ? gear.weapon : "", edition === 3 ? gear.mount : "");
   }
   get finalRound() {
-    return this.level.index === IslandRounds.length - 1;
+    return this.level.edition === 3 || this.level.index === IslandRounds.length - 1;
   }
   nextRound() {
     if (this.mode !== "won" || this.finalRound) return;
@@ -60,7 +60,7 @@ class IslandGame {
     this.checkpoint = 0;
     this.spawn(this.p.weapon);
   }
-  spawn(weapon = "") {
+  spawn(weapon = "", mount = "") {
     this.world = this.level.create();
     const x = this.level.checkpoints[this.checkpoint];
     this.p = {
@@ -72,6 +72,7 @@ class IslandGame {
       ground: true,
       energy: 16,
       weapon,
+      mount,
       board: false,
       fairy: 0,
       shield: 1.25,
@@ -145,8 +146,9 @@ class IslandGame {
       return;
     }
     if (cause === "hit" && (p.shield > 0 || p.fairy > 0)) return;
-    if (cause === "hit" && p.board) {
+    if (cause === "hit" && (p.board || p.mount)) {
       p.board = false;
+      p.mount = "";
       p.shield = 1.6;
       this.event("crack");
       return;
@@ -200,7 +202,8 @@ class IslandGame {
       p[key] = Math.max(0, p[key] - dt);
     const dir = Number(this.keys.right) - Number(this.keys.left);
     const speed = this.keys.attack ? 193 : 132;
-    const target = p.board ? (dir < 0 ? 140 : 212) : dir * speed;
+    const surfing = this.bonus && this.level.edition === 3;
+    const target = p.board || surfing ? (dir < 0 ? 140 : 212) : dir * speed;
     p.vx = approach(
       p.vx,
       p.trip ? 45 * p.face : target,
@@ -261,20 +264,21 @@ class IslandGame {
     }
     p.coyote = p.ground ? 0.085 : Math.max(0, p.coyote - dt);
     p.walk += Math.abs(p.vx) * dt;
+    const projectile = p.mount === "magma" ? "breath" : p.weapon;
     if (
       !this.bonus &&
       this.keys.attack &&
-      p.weapon &&
+      projectile &&
       !p.cooldown &&
       this.shots.length < 3
     ) {
       this.shots.push({
         x: p.x + p.face * 10,
-        y: p.y - 21,
-        vx: p.face * (p.weapon === "flare" ? 282 : 240),
-        vy: -118,
+        y: p.y - (p.mount ? 15 : 21),
+        vx: p.face * (p.mount || p.weapon === "flare" ? 282 : 240),
+        vy: p.mount ? 0 : -118,
         age: 0,
-        kind: p.weapon,
+        kind: projectile,
       });
       p.cooldown = 0.245;
       this.event("throw");
@@ -472,7 +476,7 @@ class IslandGame {
         }
         continue;
       }
-      s.vy += dt * (s.kind === "flare" ? 210 : 335);
+      if (s.kind !== "breath") s.vy += dt * (s.kind === "flare" ? 210 : 335);
       const boss = world.boss;
       if (
         boss?.active &&
@@ -581,7 +585,15 @@ class IslandGame {
         this.event("fruit");
       } else {
         if (item.kind === "axe" || item.kind === "flare") p.weapon = item.kind;
-        if (item.kind === "skate") p.board = true;
+        if (item.kind === "skate" && !p.mount) p.board = true;
+        if (item.kind === "magma") {
+          p.mount = "magma";
+          p.board = false;
+        }
+        if (item.kind === "surf-key") {
+          this.enterBonus();
+          return;
+        }
         if (item.kind === "fairy") p.fairy = 10;
         if (item.kind === "milk") p.energy = 16;
         if (item.kind === "bee") this.hasBee = true;
@@ -591,6 +603,9 @@ class IslandGame {
     }
   }
   bonusFloor(x) {
+    if (this.level.edition === 3)
+      return (x > 298 && x < 342) || (x > 586 && x < 636)
+        ? Infinity : 163 - Math.sin(x / 62) * 5;
     const tile = Math.floor(x / 60);
     return x % 60 < 46 || x < 66 || x > 805
       ? 155 - Math.round(Math.sin(tile * 0.7) * 16)
@@ -615,10 +630,10 @@ class IslandGame {
   }
   leaveBonus() {
     this.bonus = false;
-    this.checkpoint = 3;
+    this.checkpoint = this.level.edition === 3 ? 1 : 3;
     this.shots = [];
     this.sparks = [];
-    const x = this.level.checkpoints[3];
+    const x = this.level.surfReturn ?? this.level.checkpoints[3];
     Object.assign(this.p, {
       x,
       y: this.level.surface(x),
