@@ -1,0 +1,104 @@
+name: Build game and publish release
+on:
+  push:
+    tags: ['v*']
+    branches: ['build/native-webviews']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish Windows desktop app
+        shell: pwsh
+        run: |
+          dotnet publish native/Desktop/Miabubu.Desktop.csproj -c Release -r win-x64 --self-contained true -o desktop-out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path desktop-out/* -DestinationPath MiabubuAdventureIsland-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: MiabubuAdventureIsland-Windows-x64.zip
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare Android SDK and .NET workload
+        run: |
+          dotnet workload install android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Build installable Android APK
+        run: |
+          dotnet build native/Android/Miabubu.Android.csproj -c Release -t:SignAndroidPackage -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME_17_X64"
+          cp native/Android/bin/Release/net10.0-android/*-Signed.apk MiabubuAdventureIsland-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: MiabubuAdventureIsland-Android.apk
+
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        working-directory: native/iOS
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Build for iPhone and iPad
+        working-directory: native/iOS
+        run: |
+          xcodebuild -scheme MiabubuAdventureIsland -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-device CODE_SIGNING_ALLOWED=NO build
+          mkdir -p Payload
+          cp -R build-device/Build/Products/Release-iphoneos/MiabubuAdventureIsland.app Payload/
+          ditto -c -k --keepParent Payload MiabubuAdventureIsland-iOS-unsigned.ipa
+      - name: Build and test in iPhone simulator
+        working-directory: native/iOS
+        run: |
+          set -o pipefail
+          phone=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in sorted(json.load(sys.stdin)["devices"].items(), reverse=True) if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$phone" || true
+          xcrun simctl bootstatus "$phone" -b
+          xcodebuild -scheme MiabubuAdventureIsland -configuration Release -destination "id=$phone" -derivedDataPath build-sim -parallel-testing-enabled NO test
+          ditto -c -k --keepParent build-sim/Build/Products/Release-iphonesimulator/MiabubuAdventureIsland.app MiabubuAdventureIsland-iOS-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: |
+            native/iOS/MiabubuAdventureIsland-iOS-simulator.zip
+            native/iOS/MiabubuAdventureIsland-iOS-unsigned.ipa
+
+  release:
+    needs: [desktop, android, ios]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish packages and playthrough links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 native/release-notes.py "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > notes.md
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --draft=false
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "名貓喵布布之冒險島 $GITHUB_REF_NAME" --notes-file notes.md
+          fi
