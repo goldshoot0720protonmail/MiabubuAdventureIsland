@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: game-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   desktop:
     if: github.repository != 'subser111t/MiabubuAdventureIsland'
@@ -127,7 +131,12 @@ jobs:
         run: |
           python3 native/release-notes.py "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > notes.md
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            existing=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
+            for file in dist/*; do
+              if ! grep -Fxq "$(basename "$file")" <<< "$existing"; then
+                gh release upload "$GITHUB_REF_NAME" "$file"
+              fi
+            done
             gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --draft=false
           else
             gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "名貓喵布布之冒險島 $GITHUB_REF_NAME" --notes-file notes.md
