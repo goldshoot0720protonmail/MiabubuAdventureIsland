@@ -12,4 +12,4 @@
 - **Android**　安裝 .NET 10 Android 工作負載和 Android SDK 後，執行 `dotnet build native/Android/Miabubu.Android.csproj -c Release -t:SignAndroidPackage`。預設 APK 使用測試簽章。
 - **iOS**　在 Mac 的 `native/iOS` 目錄執行 `xcodegen generate`，用 Xcode 開啟產生的專案。實機安裝時，在 Signing & Capabilities 選擇自己的 Apple 開發團隊。
 
-推送 `v*` 版本標籤會觸發 GitHub Actions，建置三個平台、在 iPhone 模擬器測試進入三代第一關，並建立該標籤的 Release。
+推送 `v*` 版本標籤會觸發 GitHub Actions，建置三個平台、在 iPhone 模擬器測試進入三代第一關，並建立該標籤的 Release。鏡像儲存庫的同名標籤會核對提交編號，發佈主儲存庫的同一批安裝檔。

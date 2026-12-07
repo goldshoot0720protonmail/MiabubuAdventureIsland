@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   desktop:
+    if: github.repository != 'subser111t/MiabubuAdventureIsland'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +29,7 @@ jobs:
           path: MiabubuAdventureIsland-Windows-x64.zip
 
   android:
+    if: github.repository != 'subser111t/MiabubuAdventureIsland'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +50,7 @@ jobs:
           path: MiabubuAdventureIsland-Android.apk
 
   ios:
+    if: github.repository != 'subser111t/MiabubuAdventureIsland'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -79,9 +82,36 @@ jobs:
             native/iOS/MiabubuAdventureIsland-iOS-simulator.zip
             native/iOS/MiabubuAdventureIsland-iOS-unsigned.ipa
 
+  mirror:
+    if: github.repository == 'subser111t/MiabubuAdventureIsland' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the identical tested packages from the primary release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIMARY: goldshoot0720protonmail/MiabubuAdventureIsland
+        run: |
+          for attempt in {1..60}; do
+            if gh release view "$GITHUB_REF_NAME" -R "$PRIMARY" >/dev/null 2>&1; then break; fi
+            sleep 30
+          done
+          test "$(gh api "repos/$PRIMARY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$(git rev-parse HEAD)"
+          mkdir dist
+          for file in MiabubuAdventureIsland-{Windows-x64.zip,Android.apk,iOS-simulator.zip,iOS-unsigned.ipa}; do
+            gh release download "$GITHUB_REF_NAME" -R "$PRIMARY" --pattern "$file" --dir dist
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mirrored-packages
+          path: dist/*
+
   release:
-    needs: [desktop, android, ios]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, android, ios, mirror]
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') &&
+      ((needs.desktop.result == 'success' && needs.android.result == 'success' && needs.ios.result == 'success') ||
+      needs.mirror.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
