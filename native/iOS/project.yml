@@ -43,6 +43,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tw.miabubu.adventureisland.uitests
+        TEST_TARGET_NAME: MiabubuAdventureIsland
         GENERATE_INFOPLIST_FILE: YES
 schemes:
   MiabubuAdventureIsland:
