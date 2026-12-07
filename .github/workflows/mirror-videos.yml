@@ -1,0 +1,42 @@
+name: Mirror third-adventure videos
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Published commit on the primary repository
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-third-adventure-videos
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'subser111t/MiabubuAdventureIsland'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Copy videos from the primary repository and fast-forward the mirror
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -eu
+          git remote add primary https://github.com/goldshoot0720protonmail/MiabubuAdventureIsland.git
+          git fetch --no-tags primary refs/heads/main
+          tip=$(git rev-parse FETCH_HEAD)
+          test "$tip" = "$REVISION"
+          git merge-base --is-ancestor HEAD "$tip"
+          if git diff --name-only HEAD "$tip" | grep -Ev '^(\.gitattributes|MiabubuAdventureIsland3(_part[0-9]+)?\.mp4)$'; then
+            echo "The pending changes also include non-video files"
+            exit 1
+          fi
+          git lfs fetch --include='MiabubuAdventureIsland3.mp4,MiabubuAdventureIsland3_part*.mp4' primary "$tip"
+          git lfs push origin "$tip"
+          git push origin "$tip:refs/heads/main"
