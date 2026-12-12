@@ -3,6 +3,13 @@
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const approach = (n, target, amount) => n + clamp(target - n, -amount, amount);
 const gravity = 700;
+// Use the original playfield for simulation. Resizing only changes the view.
+const playfieldWidth = 448;
+const simulationStep = 1 / 60;
+const campaigns = {
+  1: { stages: IslandStages, create: createIslandRound },
+  3: { stages: ThirdStages, create: createThirdRound },
+};
 const jumpVelocity = (vx) => -279 - Math.min(35, Math.abs(vx) * 0.18);
 const keysAtRest = () => ({
   left: false,
@@ -15,19 +22,22 @@ class IslandGame {
   constructor(event) {
     this.event = event;
     this.mode = "lobby";
-    this.width = 448;
+    this.width = playfieldWidth;
     this.keys = keysAtRest();
     this.autoPlay = false;
     this.autoAdvance = true;
     this.invincible = false;
   }
-  setAutoPlay(enabled) {
-    this.autoPlay = enabled;
+  resetControls() {
     this.keys = keysAtRest();
     this.autoReleaseAt = Infinity;
     this.autoPlan = null;
     this.autoCheckAt = 0;
     if (this.p) this.p.buffer = 0;
+  }
+  setAutoPlay(enabled) {
+    this.autoPlay = enabled;
+    this.resetControls();
     if (enabled && ["play", "paused"].includes(this.mode))
       this.usedAssistance = true;
   }
@@ -40,7 +50,8 @@ class IslandGame {
     }
   }
   start(character, stage = 0, edition = 1, gear = {}) {
-    this.level = edition === 3 ? createThirdRound(stage) : createIslandRound(stage);
+    this.campaign = campaigns[edition];
+    this.level = this.campaign.create(stage);
     this.character = character;
     this.score = 0;
     this.lives = 3;
@@ -51,14 +62,18 @@ class IslandGame {
     this.usedAssistance = this.autoPlay || this.invincible;
     this.spawn(edition === 3 ? gear.weapon : "", edition === 3 ? gear.mount : "");
   }
+  get nextStage() {
+    return this.campaign.stages[this.level.index + 1];
+  }
   get finalRound() {
-    const rounds = this.level.edition === 3 ? ThirdRounds : IslandRounds;
-    return this.level.index === rounds.length - 1;
+    return !this.nextStage;
+  }
+  get autoAdvancing() {
+    return this.mode === "won" && this.autoPlay && this.autoAdvance && !this.finalRound;
   }
   nextRound() {
     if (this.mode !== "won" || this.finalRound) return;
-    const create = this.level.edition === 3 ? createThirdRound : createIslandRound;
-    this.level = create(this.level.index + 1);
+    this.level = this.campaign.create(this.nextStage.index);
     this.checkpoint = 0;
     this.spawn(this.p.weapon, this.p.mount);
   }
@@ -101,11 +116,8 @@ class IslandGame {
     this.viewY = this.level.surface(x) - 168;
     this.shots = [];
     this.sparks = [];
-    this.keys = keysAtRest();
-    this.autoReleaseAt = Infinity;
+    this.resetControls();
     this.mode = "play";
-    this.autoPlan = null;
-    this.autoCheckAt = 0;
     this.event("play");
   }
   press(key) {
@@ -121,7 +133,7 @@ class IslandGame {
   pause() {
     if (this.mode === "play") {
       this.mode = "paused";
-      this.keys = keysAtRest();
+      if (!this.autoPlay) this.resetControls();
       this.event("paused");
     } else if (this.mode === "paused") {
       this.mode = "play";
@@ -160,16 +172,11 @@ class IslandGame {
     this.deathTimer = 1.1;
     p.vy = -170;
     p.vx = 0;
-    this.keys = keysAtRest();
+    this.resetControls();
     this.event("die");
   }
   advance(dt) {
-    if (
-      this.mode === "won" &&
-      this.autoPlay &&
-      this.autoAdvance &&
-      !this.finalRound
-    ) {
+    if (this.autoAdvancing) {
       this.clearWait -= dt;
       if (this.clearWait <= 0) this.nextRound();
       return;
@@ -202,6 +209,28 @@ class IslandGame {
     }
     for (const key of ["fairy", "shield", "cooldown", "buffer", "trip"])
       p[key] = Math.max(0, p[key] - dt);
+    this.movePlayer(dt);
+    if (!this.bonus) {
+      if (this.keys.attack) this.throwProjectile();
+      this.updateWorld(dt);
+    } else if (p.x >= 860 || p.y > 220) {
+      this.leaveBonus();
+      return;
+    }
+    if (this.mode !== "play") return;
+    this.collect(dt);
+    if (this.sparks.length) {
+      for (const s of this.sparks) {
+        s.life -= dt;
+        s.y -= dt * 23;
+      }
+      this.sparks = this.sparks.filter((s) => s.life > 0);
+    }
+    this.followPlayer(dt);
+    if (!this.bonus && p.y > this.viewY + 249) this.hurt("fall");
+  }
+  movePlayer(dt) {
+    const p = this.p;
     const dir = Number(this.keys.right) - Number(this.keys.left);
     const swimming = this.level.underwater && !this.bonus;
     const speed = swimming && p.mount === "fin" ? 222 : this.keys.attack ? 193 : 132;
@@ -272,39 +301,34 @@ class IslandGame {
     }
     p.coyote = p.ground ? 0.085 : Math.max(0, p.coyote - dt);
     p.walk += Math.abs(p.vx) * dt;
-    const projectile = {magma:"breath",frost:"ice-tail",wing:"pebble",fin:"bubble",horn:"shock"}[p.mount] || p.weapon;
-    if (
-      !this.bonus &&
-      this.keys.attack &&
-      projectile &&
-      !p.cooldown &&
-      this.shots.length < 3 &&
-      (projectile !== "boomerang" || !this.shots.some(s => s.kind === "boomerang"))
-    ) {
-      this.shots.push({
-        x: p.x + p.face * 10,
-        y: p.y - (p.mount ? 15 : 21),
-        vx: p.face * (p.mount || p.weapon === "flare" ? 282 : 240),
-        vy: p.mount ? 0 : -118,
-        age: 0,
-        kind: projectile,
-        direction: p.face,
-      });
-      p.cooldown = 0.245;
-      this.event("throw");
-    }
-    if (!this.bonus) this.updateWorld(dt);
-    else if (p.x >= 860 || p.y > 220) {
-      this.leaveBonus();
+  }
+  throwProjectile() {
+    const p = this.p;
+    if (p.cooldown || this.shots.length >= 3) return;
+    const kind = mountProjectiles[p.mount] || p.weapon;
+    if (!kind || (kind === "boomerang" && this.shots.some(s => s.kind === kind)))
       return;
-    }
-    if (this.mode !== "play") return;
-    this.collect(dt);
-    for (const s of this.sparks) {
-      s.life -= dt;
-      s.y -= dt * 23;
-    }
-    this.sparks = this.sparks.filter((s) => s.life > 0);
+    this.shots.push({
+      x: p.x + p.face * 10,
+      y: p.y - (p.mount ? 15 : 21),
+      vx: p.face * (p.mount || p.weapon === "flare" ? 282 : 240),
+      vy: p.mount ? 0 : -118,
+      age: 0,
+      kind,
+    });
+    p.cooldown = 0.245;
+    this.event("throw");
+  }
+  resize(width) {
+    if (this.width === width) return;
+    this.width = width;
+    if (this.mode === "lobby") return;
+    // A paused frame must also fit the new viewport, with no physics tick.
+    this.camera = 0;
+    this.followPlayer(0);
+  }
+  followPlayer(dt) {
+    const p = this.p;
     const cameraLimit = (this.bonus ? 900 : this.level.end + 16) - this.width;
     this.camera = clamp(
       Math.max(this.camera, p.x - this.width * 0.32),
@@ -313,7 +337,6 @@ class IslandGame {
     );
     const targetY = this.bonus ? 0 : this.level.surface(p.x) - 168;
     this.viewY += (targetY - this.viewY) * Math.min(1, dt * 10);
-    if (!this.bonus && p.y > this.viewY + 249) this.hurt("fall");
   }
   land(y) {
     this.p.y = y;
@@ -403,8 +426,8 @@ class IslandGame {
   updateWorld(dt) {
     const p = this.p,
       world = this.world;
-    for (let i = 1; i < this.level.checkpoints.length; i++)
-      if (i > this.checkpoint && p.x >= this.level.checkpoints[i]) {
+    for (let i = this.checkpoint + 1; i < this.level.checkpoints.length; i++)
+      if (p.x >= this.level.checkpoints[i]) {
         this.checkpoint = i;
         this.event("checkpoint");
         this.pop("CHECK POINT", p.x, p.y - 40);
@@ -423,7 +446,15 @@ class IslandGame {
       }
     this.updateGuardian(dt);
     if (this.mode !== "play") return;
-    for (const e of world.enemies) {
+    this.updateEnemies(dt);
+    if (this.mode !== "play") return;
+    if (this.shots.length) this.updateShots(dt);
+    if (this.mode !== "play") return;
+    this.checkExits(dt);
+  }
+  updateEnemies(dt) {
+    const p = this.p;
+    for (const e of this.world.enemies) {
       // Keep encounter timing identical on narrow phones and wide desktop displays.
       if (e.dead || e.x < p.x - 200 || e.x > p.x + 332) continue;
       e.age += dt;
@@ -488,6 +519,9 @@ class IslandGame {
         if (this.mode !== "play") return;
       }
     }
+  }
+  updateShots(dt) {
+    const p = this.p;
     for (const s of this.shots) {
       if (s.dead) continue;
       s.age += dt;
@@ -497,93 +531,85 @@ class IslandGame {
         if (this.hit(s.x, s.y, 5, 4)) {
           s.dead = true;
           this.hurt("hit");
+          if (this.mode !== "play") return;
         }
         continue;
       }
       if (s.kind === "boomerang") {
-        if (s.age < .3) s.vy = -14;
+        if (s.age < 0.3) s.vy = -14;
         else {
-          s.vx = approach(s.vx, Math.sign(p.x-s.x)*335, dt*1300);
-          s.vy = clamp((p.y-16-s.y)*5,-145,145);
-          if (s.age>.43 && Math.abs(s.x-p.x)<10) s.dead = true;
+          s.vx = approach(s.vx, Math.sign(p.x - s.x) * 335, dt * 1300);
+          s.vy = clamp((p.y - 16 - s.y) * 5, -145, 145);
+          if (s.age > 0.43 && Math.abs(s.x - p.x) < 10) s.dead = true;
         }
       } else if (s.kind === "bubble") s.vy = -5;
-      else if (s.kind === "shock") { if (s.age > .52) s.dead = true; }
-      else if (!["breath","ice-tail"].includes(s.kind)) s.vy += dt * (s.kind === "flare" || s.kind === "pebble" ? 210 : 335);
-      const boss = world.boss;
-      if (
-        boss?.active &&
-        boss.hp > 0 &&
-        Math.abs(boss.x - s.x) < 19 &&
-        s.y < boss.y &&
-        s.y > boss.y - 55
-      ) {
-        s.dead = true;
-        boss.hp--;
-        boss.flash = 0.12;
-        this.event("hit");
-        if (!boss.hp && boss.sprite === "third-boss-8") {
-          boss.sprite = "third-boss-9";
-          boss.name = ThirdBossNames[8];
-          boss.hp = boss.maxHp = 12;
-          boss.age = 0;
-          boss.volley = 0;
-          boss.wait = 2.4;
-          this.shots.forEach(shot => { if (shot.kind === "ember") shot.dead = true; });
-          this.pop(boss.name, boss.x, boss.y-54);
-          this.event("alien");
-        } else if (!boss.hp) {
-          this.score += 1000 * boss.area;
-          this.pop("+" + 1000 * boss.area, boss.x, boss.y - 48);
-          for (const shot of this.shots)
-            if (shot.kind === "ember") shot.dead = true;
-          this.event("power");
-        }
-      }
-      for (const e of world.enemies)
-        if (
-          !s.dead &&
-          !e.dead &&
-          Math.abs(e.x - s.x) < 13 &&
-          Math.abs(e.y - 9 - s.y) < 13
-        ) {
-          s.dead = true;
-          if (
-            e.kind !== "fire" &&
-            (e.kind !== "boulder" || s.kind === "flare") &&
-            --e.hp <= 0
-          )
-            this.defeat(e);
-        }
-      for (const e of world.eggs)
-        if (
-          !s.dead &&
-          !e.open &&
-          !e.hidden &&
-          Math.abs(e.x - s.x) < 11 &&
-          Math.abs(e.y - 8 - s.y) < 12
-        ) {
-          s.dead = true;
-          if (++e.hits >= 2) this.openEgg(e);
-        }
-      for (const rock of world.stones)
-        if (
-          !s.dead &&
-          !rock.gone &&
-          Math.abs(rock.x - s.x) < 8 &&
-          Math.abs(rock.y - 5 - s.y) < 9
-        ) {
-          s.dead = true;
-          if (s.kind === "flare") {
-            rock.gone = true;
-            rock.hit = true;
-          }
-        }
-      if (this.level.solid(s.x) && s.y > this.level.surface(s.x)) s.dead = true;
+      else if (s.kind === "shock") s.dead = s.age > 0.52;
+      else if (s.kind !== "breath" && s.kind !== "ice-tail")
+        s.vy += dt * (s.kind === "flare" || s.kind === "pebble" ? 210 : 335);
+      if (!s.dead) s.dead = this.shotHitsTarget(s);
     }
     this.shots = this.shots.filter(
-      (s) => !s.dead && s.age < 2 && Math.abs(s.x - p.x) < this.width,
+      (s) => !s.dead && s.age < 2 && Math.abs(s.x - p.x) < playfieldWidth,
     );
+  }
+  shotHitsTarget(s) {
+    const { boss, enemies, eggs, stones } = this.world;
+    if (
+      boss?.active && boss.hp > 0 &&
+      Math.abs(boss.x - s.x) < 19 && s.y < boss.y && s.y > boss.y - 55
+    ) {
+      this.hitGuardian(boss);
+      return true;
+    }
+    for (const e of enemies) {
+      if (e.dead || Math.abs(e.x - s.x) >= 13 || Math.abs(e.y - 9 - s.y) >= 13)
+        continue;
+      if (e.kind !== "fire" && (e.kind !== "boulder" || s.kind === "flare")) {
+        if (--e.hp <= 0) this.defeat(e);
+      }
+      return true;
+    }
+    for (const egg of eggs) {
+      if (egg.open || egg.hidden) continue;
+      if (Math.abs(egg.x - s.x) < 11 && Math.abs(egg.y - 8 - s.y) < 12) {
+        if (++egg.hits >= 2) this.openEgg(egg);
+        return true;
+      }
+    }
+    for (const rock of stones) {
+      if (rock.gone) continue;
+      if (Math.abs(rock.x - s.x) < 8 && Math.abs(rock.y - 5 - s.y) < 9) {
+        if (s.kind === "flare") rock.gone = rock.hit = true;
+        return true;
+      }
+    }
+    return this.level.solid(s.x) && s.y > this.level.surface(s.x);
+  }
+  hitGuardian(boss) {
+    boss.hp--;
+    boss.flash = 0.12;
+    this.event("hit");
+    if (boss.hp > 0) return;
+    for (const shot of this.shots)
+      if (shot.kind === "ember") shot.dead = true;
+    if (boss.sprite === "third-boss-8") {
+      boss.sprite = "third-boss-9";
+      boss.name = ThirdBossNames[8];
+      boss.hp = boss.maxHp = 12;
+      boss.age = 0;
+      boss.volley = 0;
+      boss.wait = 2.4;
+      this.pop(boss.name, boss.x, boss.y - 54);
+      this.event("alien");
+    } else {
+      const points = 1000 * boss.area;
+      this.score += points;
+      this.pop("+" + points, boss.x, boss.y - 48);
+      this.event("power");
+    }
+  }
+  checkExits(dt) {
+    const { p, world } = this;
     if (
       Math.abs(p.x - this.level.bonusX) < 24 &&
       Math.abs(p.vx) < 2 &&
@@ -594,7 +620,6 @@ class IslandGame {
       if (this.bonusWait > 0.65) this.enterBonus();
     } else this.bonusWait = 0;
     if (
-      this.mode === "play" &&
       !this.bonus &&
       !world.boss?.hp &&
       p.x > this.level.goal + 13 &&
@@ -603,7 +628,7 @@ class IslandGame {
       this.mode = "won";
       this.clearWait = 2;
       this.score += Math.ceil(p.energy) * 50;
-      this.keys = keysAtRest();
+      this.resetControls();
       this.event("won");
     }
   }
@@ -629,7 +654,7 @@ class IslandGame {
       } else {
         if (["axe","flare","boomerang"].includes(item.kind)) p.weapon = item.kind;
         if (item.kind === "skate" && !p.mount) p.board = true;
-        if (["magma","frost","wing","fin","horn"].includes(item.kind)) {
+        if (gearSlots.mount.includes(item.kind)) {
           p.mount = item.kind;
           p.board = false;
         }

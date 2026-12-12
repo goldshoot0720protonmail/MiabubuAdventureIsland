@@ -40,8 +40,7 @@ class IslandRenderer {
       "cobra",
       "stone",
       "milk",
-      "magma",
-      "frost","wing","fin","horn",
+      ...gearSlots.mount,
       ...ThirdBossNames.map((_,i) => "third-boss-" + (i+1)),
       "flare",
       "bird",
@@ -234,7 +233,46 @@ class IslandRenderer {
     const width = Math.round(w * pixels), height = Math.round(224 * pixels);
     if (this.canvas.width !== width) this.canvas.width = width;
     if (this.canvas.height !== height) this.canvas.height = height;
-    g.width = w;
+    g.resize(w);
+  }
+  // Group adjacent columns with the same surface height. Build each visible
+  // tile once, in world coordinates so its edges don't shift as the camera pans.
+  terrainSpans(level, start, width) {
+    const spans = [];
+    let last;
+    for (let x = 0; x < width; x++) {
+      if (!level.solid(start + x)) continue;
+      const y = Math.round(level.surface(start + x));
+      if (last && last.y === y && last.x + last.width === x) {
+        last.width++;
+      } else {
+        last = { x, y, width: 1 };
+        spans.push(last);
+      }
+    }
+    return spans;
+  }
+  drawTerrain(level, cam, top, width, height) {
+    if (this.terrainLevel !== level) {
+      this.terrainLevel = level;
+      this.terrain = [];
+    }
+    const tile = this.tiles[level.material === "sand" ? "sand" : level.theme];
+    const size = tile.width;
+    const c = this.ctx;
+    for (let i = Math.floor(cam / size); i * size < cam + width; i++) {
+      const start = i * size;
+      const spans = this.terrain[i] ??= this.terrainSpans(level, start, size);
+      for (const span of spans) {
+        const dx = start + span.x - cam;
+        const w = span.width;
+        if (dx + w <= 0 || dx >= width) continue;
+        const y = span.y - top;
+        c.drawImage(tile, span.x, 0, w, tile.height, dx, y, w, tile.height);
+        for (let sy = y + tile.height; sy < height; sy += 48)
+          c.drawImage(tile, span.x, 64, w, 48, dx, sy, w, 48);
+      }
+    }
   }
   draw(g) {
     const c = this.ctx,
@@ -268,8 +306,7 @@ class IslandRenderer {
       }
     } else {
       const original = g.level.index === 0 && g.level.edition !== 3;
-      const bg = this.art[g.level.theme],
-        tile = g.level.material === "sand" ? this.tiles.sand : this.tiles[g.level.theme];
+      const bg = this.art[g.level.theme];
       if (bg && (!original || cam < 3860)) {
         c.save();
         c.beginPath();
@@ -316,17 +353,7 @@ class IslandRenderer {
             g.level.surface(x) - top,
             x % 96 === 0 ? 77 : 57,
           );
-      // Two-pixel columns carry the same tiles continuously over the long hillside.
-      for (let dx = 0; dx < W; dx += 2) {
-        const x = cam + dx;
-        if (!g.level.solid(x)) continue;
-        const y = Math.round(g.level.surface(x) - top),
-          tx = Math.floor(x) % 64;
-        const sw = Math.min(2, 64 - tx);
-        c.drawImage(tile, tx, 0, sw, 112, dx, y, 2, 112);
-        for (let sy = y + 112; sy < H; sy += 48)
-          c.drawImage(tile, tx, 64, sw, 48, dx, sy, 2, 48);
-      }
+      this.drawTerrain(g.level, cam, top, W, H);
       for (const plat of g.world.platforms) {
         const x = Math.round(plat.x - cam),
           y = Math.round(g.level.platformY(plat, t) - top);

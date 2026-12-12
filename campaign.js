@@ -1,5 +1,15 @@
 "use strict";
 
+// The menu, HUD and simulation use the same stage descriptions without
+// constructing terrain or spawning actors for unselected rounds.
+function describeStages(edition, perArea, titles) {
+  return titles.map(([name, theme], index) => {
+    const area = Math.floor(index / perArea) + 1;
+    const round = (index % perArea) + 1;
+    return { edition, index, area, round, code: area + "-" + round, name, theme };
+  });
+}
+
 // Each row specifies the terrain family, backdrop, title, and four encounter sequences.
 // The four sequences correspond to the four signposted sections of a round.
 const IslandRounds = [
@@ -37,6 +47,10 @@ const IslandRounds = [
   ["keep", "volcano", "龍冠王城", "wcfr rfcw frcw cfwr"],
 ];
 
+const IslandStages = describeStages(
+  1, 4, IslandRounds.map(([, theme, name]) => [name, theme]),
+);
+
 const guardianNames = [
   "碧角蜥王",
   "赤鰭海龍",
@@ -61,10 +75,9 @@ const encounterKinds = {
 };
 
 function createIslandRound(index) {
-  const [family, theme, name, encounters] = IslandRounds[index];
-  const area = 1 + Math.floor(index / 4),
-    round = (index % 4) + 1;
-  const info = { index, area, round, code: area + "-" + round, theme, name };
+  const [family, , , encounters] = IslandRounds[index];
+  const info = IslandStages[index];
+  const { area, round } = info;
   if (index === 0) return { ...IslandLevel, ...info, bonusX: 4688 };
   const route = IslandRoutes[family],
     end = route.length,

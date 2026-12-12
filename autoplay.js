@@ -38,10 +38,10 @@ function followPlan(game, plan) {
 function predictRun(game, plan) {
   const sim = rehearsal(game),
     trial = plan && { ...plan };
-  const frames = plan ? Math.ceil((plan.until - plan.start + 1) * 60) : 108;
+  const frames = plan ? Math.ceil((plan.until - plan.start + 1) / simulationStep) : 108;
   for (let frame = 0; frame < frames && sim.mode === "play"; frame++) {
     followPlan(sim, trial);
-    sim.advance(1 / 60);
+    sim.advance(simulationStep);
     if (
       sim.p.energy <= 0 ||
       (!sim.bonus && sim.p.y > sim.level.surface(sim.p.x) + 60)
@@ -102,7 +102,7 @@ function crossingJump(game, gap, cruiseSpeed) {
   const left = platform ? platform.x + 3 : gap[1] + 4;
   const right = platform ? platform.x + platform.w - 4 : gap[1] + 180;
   if (left - p.x > 165) return null;
-  const step = 1 / 60;
+  const step = simulationStep;
   for (const hold of [Infinity, 0.24, 0.14, 0.07, step]) {
     let { x, y, vx } = p;
     let vy = jumpVelocity(vx);

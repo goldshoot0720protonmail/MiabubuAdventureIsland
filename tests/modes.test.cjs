@@ -70,6 +70,18 @@ test("the third-edition coast clears the surf course and awards a rideable fire 
   assert.equal(game.p.mount, "");
 });
 
+test("the coast's first egg can be opened from the same spot on phones and desktops", () => {
+  for (const width of [245, 448, 850]) {
+    const game = new IslandGame(() => {});
+    game.resize(width);
+    game.start(0, 0, 3, { mount: "magma" });
+    game.p.x = 8;
+    game.press("attack");
+    step(game, 100);
+    assert.ok(game.world.eggs[0].open, "viewport width " + width);
+  }
+});
+
 test("third-edition continuous play clears all eight islands and both phases of the finale", () => {
   const rounds = [], bosses = [], mounts = new Set();
   const game = new IslandGame(event => {
@@ -124,6 +136,21 @@ test("test protection keeps equipment and rescues a fall without resetting the l
   assert.equal(game.mode, "dying");
 });
 
+test("a fatal collision ends the tick before a secret entrance can move the player", () => {
+  const game = new IslandGame(() => {});
+  game.start(0);
+  const x = game.level.bonusX;
+  const y = game.level.surface(x);
+  Object.assign(game.p, { x, y, shield: 0 });
+  step(game, 38);
+  assert.equal(game.bonus, false);
+  game.shots.push({ kind: "venom", x, y: y - 10, vx: 0, vy: 0, age: 0 });
+  step(game);
+  assert.equal(game.mode, "dying");
+  assert.equal(game.bonus, false);
+  assert.equal(game.p.x, x);
+});
+
 test("pausing freezes automatic movement and handing back control clears automatic inputs", () => {
   const game = new IslandGame(() => {});
   game.start(3);
@@ -145,6 +172,37 @@ test("pausing freezes automatic movement and handing back control clears automat
   assert.equal(game.usedAssistance, true);
   game.start(3);
   assert.equal(game.usedAssistance, false);
+});
+
+test("pausing cancels a pending manual jump and held movement until new input", () => {
+  const game = new IslandGame(() => {});
+  game.start(0);
+  const { x, y } = game.p;
+  game.press("right");
+  game.press("jump");
+  game.pause();
+  step(game, 60);
+  game.pause();
+  step(game, 2);
+  assert.deepEqual([game.p.x, game.p.y], [x, y]);
+  game.press("jump");
+  step(game);
+  assert.ok(game.p.y < y);
+});
+
+test("rotating a paused game keeps the player on screen without advancing time", () => {
+  const game = new IslandGame(() => {});
+  game.resize(850);
+  game.start(0);
+  game.press("right");
+  step(game, 180);
+  game.pause();
+  const { x, y, energy } = game.p;
+  game.resize(245);
+  assert.equal(game.width, 245);
+  assert.ok(x > game.camera && x < game.camera + game.width);
+  assert.deepEqual([game.p.x, game.p.y, game.p.energy], [x, y, energy]);
+  assert.equal(game.mode, "paused");
 });
 
 test("single-round autoplay stops at the selected finish until continuous play is enabled", () => {

@@ -18,6 +18,17 @@ const ThirdGear = {
   axe: "石斧", boomerang: "迴力鏢", magma: "炎龍", frost: "冰尾龍",
   wing: "翼龍", fin: "蛇頸龍", horn: "三角龍",
 };
+const mountProjectiles = {
+  magma: "breath",
+  frost: "ice-tail",
+  wing: "pebble",
+  fin: "bubble",
+  horn: "shock",
+};
+const gearSlots = {
+  weapon: ["axe", "boomerang"],
+  mount: Object.keys(mountProjectiles),
+};
 // The six main routes per island follow the NES game's biome order. Terrain,
 // encounters and mount placements are authored for this edition.
 // Each terrain character is one 352-pixel stretch, read from left to right.
@@ -48,17 +59,24 @@ const ThirdRounds = [
   ["abyss", ".v^hvh^vh.", "fobof", "fin"], ["eruption", ".^x-v=bx-h^.", "frcrb", "magma"],
 ];
 
+const ThirdStages = describeStages(
+  3, 6, ThirdRounds.map(([biome]) => ThirdBiomes[biome]),
+);
+
 function createThirdRound(index) {
   if (index === 0) return createThirdCoast();
   const [biome, route, encounters, prize] = ThirdRounds[index];
-  const [name, theme, material] = ThirdBiomes[biome];
-  const area = 1 + Math.floor(index / 6), round = index % 6 + 1;
+  const info = ThirdStages[index];
+  const { area, round } = info;
+  const material = ThirdBiomes[biome][2];
   const span = 352, end = span * route.length, goal = end - 60;
   const gaps = [], platforms = [];
+  const amplitudes = { h: -24, "^": -46, v: 24, "~": 12 };
+  const heights = Array.from(route, shape => amplitudes[shape] || 0);
   const surface = (x) => {
     const sector = clamp(Math.floor(x / span), 0, route.length - 1);
-    const shape = route[sector];
-    const amplitude = { h: -24, "^": -46, v: 24, "~": 12 }[shape] || 0;
+    const amplitude = heights[sector];
+    if (!amplitude) return 192;
     return 192 + amplitude * Math.sin(Math.PI * (Math.max(0, x) % span) / span) ** 2;
   };
   for (let i = 0; i < route.length; i++) {
@@ -88,10 +106,11 @@ function createThirdRound(index) {
       const ground=safeGround(x);
       eggs.push({x:ground,y:surface(ground),prize:kind,hits:0});
     }
-    const types={s:"snail",c:"cobra",w:"coyote",r:"boulder",b:"bat",k:"skull",p:"penguin",i:"icicle",o:"octopus",f:material==="water"||biome==="coast"||biome==="falls"?"fish":"fire"};
+    const fish = material === "water" || biome === "coast" || biome === "falls";
     for(let i=1;i<route.length-1;i++){
       const x=safeGround(span*i+225+(index%3)*19,48);
-      const kind=types[encounters[(i-1)%encounters.length]];
+      const symbol = encounters[(i - 1) % encounters.length];
+      const kind = symbol === "f" && !fish ? "fire" : encounterKinds[symbol];
       enemies.push({kind,x,home:x,y:surface(x),hp:1,age:0,wait:1.8});
       if(route[i]==="x") stones.push({x:x-54,y:surface(x-54),hit:false});
     }
@@ -103,7 +122,7 @@ function createThirdRound(index) {
     }
     return {items,eggs,enemies,stones,platforms,boss};
   }
-  return {edition:3,index,area,round,code:area+"-"+round,name,theme,material,underwater:material==="water",
+  return {...info,material,underwater:material==="water",
     end,goal,checkpoints,gaps,surface,solid,safeGround,platformY:IslandLevel.platformY,create};
 }
 
@@ -130,7 +149,6 @@ function createThirdCoast() {
     const stones = [986, 2160, 3808].map((x) => ({x, y: surface(x), hit: false}));
     return { items, eggs, enemies, stones, platforms: [], boss: null };
   }
-  return { edition: 3, index: 0, area: 1, round: 1, code: "1-1", name: "海岸交鋒",
-    theme: "coast", material: "sand", end, goal, checkpoints, surface, solid, gaps: [], platformY: IslandLevel.platformY,
+  return { ...ThirdStages[0], material: "sand", end, goal, checkpoints, surface, solid, gaps: [], platformY: IslandLevel.platformY,
     surfReturn: 1050, create };
 }

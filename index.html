@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#10151d" />
+    <meta name="theme-color" content="#13112c" />
     <title>名貓喵布布之冒險島</title>
     <link rel="icon" type="image/png" href="assets/miabubu-icon.png" />
     <link rel="apple-touch-icon" href="assets/miabubu-icon.png" />
@@ -18,235 +18,246 @@
     <script defer src="ui.js"></script>
   </head>
   <body>
-    <header class="mast">
-      <div class="mast-inner">
-        <div class="brand">
-          <canvas
-            id="brand-icon"
-            width="24"
-            height="24"
-            aria-hidden="true"
-          ></canvas>
-          <div><strong>ISLAND ARCADE</strong><span>喵布布遊戲室</span></div>
+    <div id="cabinet">
+      <div class="sky" aria-hidden="true"></div>
+      <header class="mast">
+        <div class="mast-inner">
+          <div class="brand" aria-label="喵布布遊戲室 Island Arcade">
+            <canvas id="brand-icon" width="26" height="22" aria-hidden="true"></canvas>
+            <strong>ISLAND <span>ARCADE</span></strong>
+          </div>
+          <div class="record" role="group" aria-label="最高分">
+            <i data-icon="trophy"></i>
+            <span>最高分</span><strong id="record" class="mono">000000</strong>
+          </div>
+          <div class="mast-actions">
+            <button id="help-button" class="key" aria-label="操作指南" aria-haspopup="dialog">
+              <i data-icon="book"></i><span>操作指南</span>
+            </button>
+            <button id="sound-button" class="key" aria-pressed="true">
+              <i data-icon="sound"></i>
+            </button>
+            <button id="full-button" class="key" aria-label="全螢幕" title="全螢幕">
+              <i data-icon="expand"></i>
+            </button>
+          </div>
         </div>
-        <div class="mast-actions">
-          <button id="sound-button" class="quiet" aria-pressed="true">
-            <i data-icon="sound"></i><span>音效開啟</span>
-          </button>
-          <span class="divider"></span>
-          <button id="full-button" class="quiet">
-            <i data-icon="expand"></i><span>全螢幕</span>
-          </button>
-        </div>
-      </div>
-    </header>
-    <main>
-      <section class="cabinet" id="cabinet" aria-label="冒險島遊戲機">
-        <div id="screen" class="screen">
-          <div class="cover" id="cover">
-            <div class="cover-copy">
-              <div class="editions" role="group" aria-label="選擇遊戲版本">
-                <button type="button" id="edition-one" aria-pressed="true">一代</button>
-                <button type="button" id="edition-three" aria-pressed="false">三代</button>
+      </header>
+      <main>
+        <section class="console" aria-label="冒險島遊戲機">
+          <div class="frame display">
+            <div id="screen" class="screen">
+              <div class="cover" id="cover">
+                <div class="cover-copy">
+                  <h1>
+                    <span><i data-icon="spark"></i>名貓喵布布<i data-icon="spark"></i></span>
+                    <strong>之冒險島<small id="edition-mark" hidden> III</small></strong>
+                  </h1>
+                  <p class="english-title" lang="en">MIABUBU'S ADVENTURE ISLAND</p>
+                  <button class="start" id="start" aria-keyshortcuts="Enter">
+                    <i data-icon="play"></i>開始冒險<kbd>ENTER</kbd>
+                  </button>
+                </div>
               </div>
-              <label class="stage-label" for="round-select">
-                <i class="stage-flag" data-icon="flag"></i>
-                <select id="round-select" aria-label="選擇起始關卡"></select>
-              </label>
-              <h1><span>名貓喵布布</span><strong>之冒險島<small id="edition-mark" hidden> III</small></strong></h1>
-              <p class="english-title">MIABUBU'S ADVENTURE ISLAND</p>
-              <button class="start" id="start">
-                <i data-icon="play"></i>開始冒險<kbd>ENTER</kbd>
+              <canvas
+                id="game"
+                width="448"
+                height="224"
+                tabindex="-1"
+                aria-label="冒險島遊戲畫面"
+                hidden
+              ></canvas>
+              <div id="hud" class="hud" hidden>
+                <div class="life">
+                  <img id="life-icon" alt="" /><span id="lives">× 3</span>
+                </div>
+                <div class="hud-center">
+                  <span id="score">000000</span>
+                  <div
+                    class="energy"
+                    id="energy"
+                    role="meter"
+                    aria-label="體力"
+                    aria-valuemin="0"
+                    aria-valuemax="16"
+                    aria-valuenow="16"
+                  ></div>
+                </div>
+                <button id="pause" class="game-button" aria-label="暫停">
+                  <i data-icon="pause"></i>
+                </button>
+              </div>
+              <div class="round-banner" id="round-banner" hidden></div>
+              <div class="guardian-hud" id="guardian-hud" hidden>
+                <span id="guardian-name"></span>
+                <meter id="guardian-hp" min="0" aria-label="首領體力"></meter>
+              </div>
+              <div class="overlay" id="overlay" hidden>
+                <div class="overlay-box">
+                  <span class="mono overline" id="overlay-kicker"></span>
+                  <h2 id="overlay-title"></h2>
+                  <p id="overlay-detail"></p>
+                  <div class="overlay-actions">
+                    <button class="start" id="overlay-main"></button>
+                    <button class="outline" id="to-lobby">返回選角</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="touch-pad" id="touch-pad" hidden>
+            <div>
+              <button data-hold="left" aria-label="向左"><i data-icon="play"></i></button>
+              <button data-hold="right" aria-label="向右"><i data-icon="play"></i></button>
+            </div>
+            <div>
+              <button data-hold="attack">攻擊／跑</button>
+              <button data-hold="jump">跳躍</button>
+            </div>
+          </div>
+          <section class="frame setup" aria-label="冒險設定">
+            <div class="setup-heading">
+              <h2><i data-icon="gamepad"></i>冒險設定</h2>
+              <button id="third-gear" aria-haspopup="dialog" hidden>
+                <i data-icon="bag"></i>出發裝備
               </button>
             </div>
-          </div>
-          <canvas
-            id="game"
-            width="448"
-            height="224"
-            tabindex="-1"
-            aria-label="冒險島遊戲畫面"
-            hidden
-          ></canvas>
-          <div id="hud" class="hud" hidden>
-            <div class="life">
-              <img id="life-icon" alt="" /><span id="lives">× 3</span>
-            </div>
-            <div class="hud-center">
-              <span id="score">000000</span>
-              <div
-                class="energy"
-                id="energy"
-                role="meter"
-                aria-label="體力"
-                aria-valuemin="0"
-                aria-valuemax="16"
-                aria-valuenow="16"
-              ></div>
-            </div>
-            <button id="pause" class="game-button" aria-label="暫停">
-              <i data-icon="pause"></i>
-            </button>
-          </div>
-          <div class="round-banner" id="round-banner" hidden></div>
-          <div class="guardian-hud" id="guardian-hud" hidden>
-            <span id="guardian-name"></span
-            ><meter id="guardian-hp" min="0" aria-label="首領體力"></meter>
-          </div>
-          <div class="overlay" id="overlay" hidden>
-            <div class="overlay-box">
-              <span class="mono overline" id="overlay-kicker"></span>
-              <h2 id="overlay-title"></h2>
-              <p id="overlay-detail"></p>
-              <div class="overlay-actions">
-                <button class="start" id="overlay-main"></button
-                ><button class="outline" id="to-lobby">返回選角</button>
+            <div class="options">
+              <div class="option">
+                <span class="label" id="version-label">遊戲版本</span>
+                <div class="editions" role="group" aria-labelledby="version-label">
+                  <button id="edition-one" aria-pressed="true">一代<small>32 關</small></button>
+                  <button id="edition-three" aria-pressed="false">三代<small>48 關</small></button>
+                </div>
+              </div>
+              <div class="option">
+                <label class="label" for="round-select">起始關卡</label>
+                <div class="stage">
+                  <span class="stage-preview" id="preview" aria-hidden="true"></span>
+                  <span class="mono" id="stage-code" aria-hidden="true"></span>
+                  <span id="stage-name" aria-hidden="true"></span>
+                  <i data-icon="down"></i>
+                  <select id="round-select" aria-label="選擇起始關卡"></select>
+                </div>
               </div>
             </div>
+            <div class="game-status" role="status">
+              <span id="cabinet-status">準備就緒</span>
+              <span class="mono" id="area-readout"></span>
+            </div>
+            <div class="play-modes" role="group" aria-label="遊玩模式">
+              <div class="mode">
+                <label class="mode-name" for="auto-play"><i data-icon="bot"></i>自動遊玩</label>
+                <div class="scope">
+                  <select id="auto-scope" aria-label="自動遊玩範圍">
+                    <option value="continuous">連續關卡</option>
+                    <option value="single">單一關卡</option>
+                  </select>
+                  <i data-icon="down"></i>
+                </div>
+                <button class="mode-switch" id="auto-play" aria-pressed="false">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="mode">
+                <label class="mode-name" for="invincible"><i data-icon="shield"></i>測試無敵</label>
+                <button class="mode-switch" id="invincible" aria-pressed="false">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <button id="exit-full" class="key" aria-label="離開全螢幕" title="離開全螢幕">
+              <i data-icon="shrink"></i>
+            </button>
+          </section>
+          <p id="load-error" role="alert" hidden>圖片讀取失敗，請重新整理。</p>
+        </section>
+
+        <section class="selection" aria-labelledby="selection-title">
+          <div class="section-heading">
+            <h2 id="selection-title"><i data-icon="players"></i>選擇角色</h2>
+            <span class="mono section-en" lang="en">PLAYER SELECT</span>
+            <span class="rule"></span>
+            <span class="shortcut"><kbd>←</kbd><kbd>→</kbd>切換角色</span>
           </div>
-          <div class="corner tl"></div>
-          <div class="corner tr"></div>
-          <div class="corner bl"></div>
-          <div class="corner br"></div>
+          <div class="roster" id="roster" role="group" aria-label="出戰角色"></div>
+        </section>
+        <section class="control-list" aria-label="鍵盤操作">
+          <span><kbd>←</kbd><kbd>→</kbd> 移動</span>
+          <span><kbd>Z</kbd> 跳躍</span>
+          <span><kbd>X</kbd> 攻擊／加速</span>
+          <span><kbd>ESC</kbd> 暫停</span>
+        </section>
+      </main>
+      <dialog id="gear-dialog" aria-labelledby="gear-title">
+        <form method="dialog">
+          <div class="dialog-top">
+            <h2 id="gear-title"><i data-icon="bag"></i>出發裝備</h2>
+            <button class="key" aria-label="關閉出發裝備"><i data-icon="close"></i></button>
+          </div>
+          <p>通關時攜帶的裝備可以留到下次使用。出發時，選中的武器和坐騎各扣一件。</p>
+          <div class="gear-row">
+            <label for="gear-weapon">武器</label>
+            <select id="gear-weapon"></select>
+          </div>
+          <div class="gear-row">
+            <label for="gear-mount">坐騎</label>
+            <select id="gear-mount"></select>
+          </div>
+          <button class="start">完成</button>
+        </form>
+      </dialog>
+      <dialog id="guide" aria-labelledby="guide-title">
+        <div class="dialog-top">
+          <h2 id="guide-title"><i data-icon="book"></i>操作指南</h2>
+          <button id="close-guide" class="key" aria-label="關閉操作指南">
+            <i data-icon="close"></i>
+          </button>
         </div>
-        <fieldset class="third-gear" id="third-gear" hidden>
-          <legend>出發裝備</legend>
-          <label>武器 <select id="gear-weapon"></select></label>
-          <label>坐騎 <select id="gear-mount"></select></label>
-          <span>通關時攜帶的裝備可留給下一次出發。</span>
-        </fieldset>
-        <div class="deck">
-          <div class="deck-left">
-            <span class="led"></span><span id="cabinet-status">準備就緒</span
-            ><span class="deck-line"></span
-            ><span class="mono deck-area" id="area-readout">AREA 1-1</span>
-          </div>
-          <div class="play-modes" role="group" aria-label="遊玩模式">
-            <button
-              type="button"
-              class="mode-switch"
-              id="auto-play"
-              aria-pressed="false"
-            >
-              <span class="switch-track" aria-hidden="true"></span>自動遊玩
-            </button>
-            <select id="auto-scope" aria-label="自動遊玩範圍" title="自動遊玩範圍">
-              <option value="continuous">連續關卡</option>
-              <option value="single">單一關卡</option>
-            </select>
-            <button
-              type="button"
-              class="mode-switch"
-              id="invincible"
-              aria-pressed="false"
-            >
-              <span class="switch-track" aria-hidden="true"></span>測試無敵
-            </button>
-          </div>
-          <div class="record">
-            <i data-icon="trophy"></i><span>最高分</span
-            ><strong id="record" class="mono">000000</strong
-            ><button id="exit-full" class="quiet" aria-label="離開全螢幕">
-              <i data-icon="expand"></i>離開全螢幕
-            </button>
-          </div>
-        </div>
-        <div class="touch-pad" id="touch-pad" hidden>
+        <p id="guide-first">
+          冒險島共有 8 區、32 關。跑過
+          <b>G</b>
+          牌可前往下一關。每區最後一關需要擊敗首領，跳過低空火球，用石斧或火球反擊。
+        </p>
+        <p id="guide-third" hidden>三代共有八座島、48 個主線關卡。開蛋取得武器與五種坐騎，按 X 使用騎乘攻擊。在水中或騎翼龍時可反覆按跳躍上升。海岸第一顆石頭前藏有衝浪鑰匙。每島第六關擊敗首領後可繼續前進，最終島會面對飛碟與外星指揮官。</p>
+        <dl>
           <div>
-            <button data-hold="left" aria-label="向左">◀</button
-            ><button data-hold="right" aria-label="向右">▶</button>
+            <dt><kbd>←</kbd><kbd>→</kbd> 或 <kbd>A</kbd><kbd>D</kbd></dt>
+            <dd>左右移動</dd>
           </div>
           <div>
-            <button data-hold="attack">攻擊／跑</button
-            ><button data-hold="jump">跳躍</button>
+            <dt><kbd>Z</kbd> 或 <kbd>空白鍵</kbd></dt>
+            <dd>跳躍，短按可小跳</dd>
           </div>
-        </div>
-      </section>
-      <section class="selection" aria-labelledby="selection-title">
-        <div class="section-heading">
-          <div class="section-name">
-            <i data-icon="players"></i>
-            <h2 id="selection-title">選擇角色</h2>
-            <span class="section-en mono">PLAYER SELECT</span>
+          <div>
+            <dt><kbd>X</kbd></dt>
+            <dd>投擲武器，按住加速</dd>
           </div>
-          <span class="selected-info"
-            ><span class="player-tag">1P</span
-            ><span id="selected-name">喵布布</span></span
-          >
-        </div>
-        <div
-          class="roster"
-          id="roster"
-          role="group"
-          aria-label="出戰角色"
-        ></div>
-      </section>
-      <section class="controls" aria-label="操作指南">
-        <button id="help-button">
-          <i data-icon="gamepad"></i>操作指南<i
-            class="help-chevron"
-            data-icon="chevron"
-          ></i>
-        </button>
-        <div class="control-list">
-          <span><kbd>←</kbd><kbd>→</kbd> 移動</span
-          ><span><kbd>Z</kbd> 跳躍</span><span><kbd>X</kbd> 攻擊／加速</span
-          ><span><kbd>ESC</kbd> 暫停</span>
-        </div>
-      </section>
-    </main>
-    <dialog id="guide">
-      <div class="dialog-top">
-        <span class="mono">HOW TO PLAY</span
-        ><button id="close-guide" class="quiet" aria-label="關閉操作指南">
-          <i data-icon="close"></i>
-        </button>
-      </div>
-      <h2>操作指南</h2>
-      <p id="guide-first">
-        冒險島共有 8 區、32 關。跑過
-        <b>G</b>
-        牌可前往下一關。每區最後一關需要擊敗首領，跳過低空火球，用石斧或火球反擊。
-      </p>
-      <p id="guide-third" hidden>三代共有八座島、48 個主線關卡。開蛋取得武器與五種坐騎，按 X 使用騎乘攻擊。在水中或騎翼龍時可反覆按跳躍上升。海岸第一顆石頭前藏有衝浪鑰匙。每島第六關擊敗首領後可繼續前進，最終島會面對飛碟與外星指揮官。</p>
-      <dl>
-        <div>
-          <dt><kbd>←</kbd><kbd>→</kbd> 或 <kbd>A</kbd><kbd>D</kbd></dt>
-          <dd>左右移動</dd>
-        </div>
-        <div>
-          <dt><kbd>Z</kbd> 或 <kbd>空白鍵</kbd></dt>
-          <dd>跳躍，短按可小跳</dd>
-        </div>
-        <div>
-          <dt><kbd>X</kbd></dt>
-          <dd>投擲武器，按住加速</dd>
-        </div>
-        <div>
-          <dt><kbd>ESC</kbd> 或 <kbd>P</kbd></dt>
-          <dd>暫停／繼續</dd>
-        </div>
-      </dl>
-      <p><b>自動遊玩</b>會操控所選角色。「單一關卡」在本關通關後停止，可重玩本關。「連續關卡」從所選關卡一路玩到結局。按移動、跳躍或攻擊鍵即可接手。</p>
-      <p>
-        <b>測試無敵</b
-        >會維持滿體力，碰撞時保住生命與滑板，落坑會回到地面。使用任一模式的分數只計入本局。
-      </p>
-      <div class="guide-items">
+          <div>
+            <dt><kbd>ESC</kbd> 或 <kbd>P</kbd></dt>
+            <dd>暫停／繼續</dd>
+          </div>
+        </dl>
+        <p><b>自動遊玩</b>會操控所選角色。「單一關卡」在本關通關後停止，可重玩本關。「連續關卡」從所選關卡一路玩到結局。按移動、跳躍或攻擊鍵即可接手。</p>
         <p>
-          <img src="assets/apple.png" alt="" />吃水果可以補充持續流失的體力。
+          <b>測試無敵</b>會維持滿體力，碰撞時保住生命與滑板，落坑會回到地面。使用任一模式的分數只計入本局。
         </p>
-        <p>
-          <img src="assets/egg.png" alt="" />碰蛋可取得道具。第一顆蛋裡有石斧。
-        </p>
-        <p>
-          <img
-            src="assets/skate.png"
-            alt=""
-          />滑板會持續前進，並可抵擋一次碰撞。
-        </p>
-      </div>
-      <button id="guide-ok" class="start">知道了</button>
-    </dialog>
+        <div class="guide-items">
+          <p>
+            <img src="assets/apple.png" alt="" />吃水果可以補充持續流失的體力。
+          </p>
+          <p>
+            <img src="assets/egg.png" alt="" />碰蛋可取得道具。第一顆蛋裡有石斧。
+          </p>
+          <p>
+            <img
+              src="assets/skate.png"
+              alt=""
+            />滑板會持續前進，並可抵擋一次碰撞。
+          </p>
+        </div>
+        <button id="guide-ok" class="start">知道了</button>
+      </dialog>
+    </div>
   </body>
 </html>

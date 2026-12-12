@@ -2,6 +2,12 @@
 
 開啟 `index.html` 即可離線遊玩。首頁可選一代 32 關或三代八座島 48 關，接著選擇角色、起始關卡與遊玩模式。自動遊玩可停在單關終點，也可以連續通關。
 
+### 測試
+
+在專案根目錄執行 `node --test tests/modes.test.cjs`，可驗證兩代完整通關、暫停、轉向與碰撞判定，只需 Node.js。
+
+如需測試瀏覽器操作，在已安裝 Playwright 和 Chromium 的環境中執行 `node --test tests/browser.cjs`。可透過 `CHROMIUM_PATH` 指定瀏覽器執行檔。測試會使用獨立的離線環境，不會修改玩家的存檔。
+
 ### 下載
 
 [GitHub Releases](https://github.com/goldshoot0720protonmail/MiabubuAdventureIsland/releases/latest) 提供 Windows x64、Android 與 iOS 檔案，以及兩代完整影片和每段五分鐘以內的分段影片。
