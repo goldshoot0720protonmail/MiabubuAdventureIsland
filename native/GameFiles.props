@@ -9,5 +9,14 @@
     <GameFile Include="$(GameRoot)assets/*.png;$(GameRoot)assets/*.webp;$(GameRoot)assets/*.woff2;$(GameRoot)assets/font-license.txt">
       <GamePath>assets/%(Filename)%(Extension)</GamePath>
     </GameFile>
+    <!-- Keep the lobby's relative links intact, excluding standalone builds and movies. -->
+    <GameFile Include="$(GameRoot)arcade/*.webp;
+                       $(GameRoot)*/index.html;$(GameRoot)*/*.js;$(GameRoot)*/*.css;$(GameRoot)*/*.svg;
+                       $(GameRoot)*/assets/*.png;$(GameRoot)*/assets/*.webp;$(GameRoot)*/assets/*.woff2;
+                       $(GameRoot)*/assets/font-license.txt;$(GameRoot)*/assets/anton-OFL.txt;
+                       $(GameRoot)*/art/*.png;$(GameRoot)*/art/*.webp;$(GameRoot)*/art/*.svg;
+                       $(GameRoot)*/art/*.woff2;$(GameRoot)*/art/font-license.txt">
+      <GamePath>$([MSBuild]::MakeRelative('$(GameRoot)', '%(FullPath)'))</GamePath>
+    </GameFile>
   </ItemGroup>
 </Project>

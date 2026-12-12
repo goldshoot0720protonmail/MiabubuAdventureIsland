@@ -61,7 +61,8 @@ public sealed class MainActivity : Activity
             var type = Path.GetExtension(path) switch
             {
                 ".html" => "text/html", ".css" => "text/css", ".js" => "text/javascript",
-                ".png" => "image/png", ".webp" => "image/webp", ".woff2" => "font/woff2",
+                ".png" => "image/png", ".webp" => "image/webp", ".svg" => "image/svg+xml",
+                ".woff2" => "font/woff2",
                 _ => null
             };
             if (type == null) return Missing();
