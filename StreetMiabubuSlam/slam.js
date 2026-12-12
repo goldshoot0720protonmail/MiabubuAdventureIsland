@@ -428,6 +428,7 @@
   }
   $('pause').onclick=pause
   $('cup').onclick=chooseTour
+  for(const id of Object.keys(modes))$(id).disabled=false
   $('guide').onclick=()=>show('guide')
   $('audio').onclick=()=>{
     sound=!sound

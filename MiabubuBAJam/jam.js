@@ -304,6 +304,7 @@
   document.addEventListener('click',e=>{if(e.target.closest('button:not([data-action])'))soundFX('pick')})
   $('solo').onclick=()=>draft(1)
   $('versus').onclick=()=>draft(2)
+  $('solo').disabled=$('versus').disabled=false
   $('backHome').onclick=home
   $('undo').onclick=undo
   $('play').onclick=play

@@ -247,6 +247,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
   $('solo').onclick=()=>draft(1)
   $('duel').onclick=()=>draft(2)
+  $('solo').disabled=$('duel').disabled=false
   $('short').onclick=()=>{innings=1;update(false)}
   $('long').onclick=()=>{innings=3;update(false)}
   $('how').onclick=()=>modal('guide')

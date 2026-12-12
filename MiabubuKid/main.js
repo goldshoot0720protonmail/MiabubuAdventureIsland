@@ -67,6 +67,8 @@
     audio.unlock();audio.fx("start");
     refresh();
   };
+  $("#enter span").textContent="PRESS START";
+  $("#enter").disabled=false;
   $("#replay").onclick=()=>{intro.hidden=false;lobby.hidden=true;};
   $("#guide").onclick=()=>manual.showModal();
   $("#dismiss").onclick=$("#gotIt").onclick=()=>manual.close();

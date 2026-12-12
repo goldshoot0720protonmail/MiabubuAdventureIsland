@@ -24,7 +24,8 @@ h1{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 .modes button:not(:first-child){background:linear-gradient(#4155a5,#282c6e 52%,#1e2062 52%);color:white;box-shadow:inset 0 -.45cqw #5344b0,0 .52cqw var(--ink);text-shadow:0 .22cqw #100925}
 .modes small{font:normal 2.1cqw/1 var(--head);color:var(--gold);-webkit-text-stroke:0}
 .modes button:first-child small{color:var(--ink)}
-.modes button:hover,#play:hover,#go:hover{filter:brightness(1.14);translate:0 -.45cqw}
+.modes button:disabled{opacity:.5;cursor:progress}
+.modes button:enabled:hover,#play:hover,#go:hover{filter:brightness(1.14);translate:0 -.45cqw}
 #draft{padding:0 4cqw 2.7cqw;display:flex;flex-direction:column;justify-content:space-between;background:
   radial-gradient(circle,#03042660 1px,transparent 1.5px) 0 0/.65cqw .65cqw,
   linear-gradient(127deg,#17104d 34%,#2c146e 34% 51%,#461995 51% 52%,#182774 52% 74%,#131147 74%)}
