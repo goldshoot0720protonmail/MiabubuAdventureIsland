@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080921">
+  <title>Street Miabubu Slam · 喵布布街頭籃球</title>
+  <link rel="icon" href="assets/player-0-0.png">
+  <link rel="stylesheet" href="slam.css">
+  <script defer src="court.js"></script>
+  <script defer src="tour.js"></script>
+  <script defer src="graphics.js"></script>
+  <script defer src="slam.js"></script>
+</head>
+<body>
+<main id="game" data-page="title">
+  <div id="mobileScore"><b></b><b></b><b></b></div>
+  <div id="screen">
+    <section id="title" aria-label="Street Miabubu Slam">
+      <h1>Street Miabubu Slam</h1>
+      <div class="modes">
+        <button id="solo"><small>1P</small>快速對戰</button>
+        <button id="cup"><small>CUP</small>世界巡迴<span id="saved" hidden></span></button>
+        <button id="versus"><small>2P</small>雙人對戰</button>
+        <button id="watch"><small>CPU</small>觀賞比賽</button>
+      </div>
+    </section>
+    <section id="draft" hidden>
+      <header><button id="backHome" aria-label="回標題">◀</button><strong>TEAM SELECT</strong><b id="mode"></b></header>
+      <div id="teams"></div>
+      <div id="flags" role="group" aria-label="選擇代表隊"></div>
+      <div id="hint" aria-live="polite"></div>
+      <div id="lineup"></div>
+      <div class="courtbar"><button id="venue"></button><button id="play">開賽 <small>▶</small></button></div>
+    </section>
+    <section id="match" hidden>
+      <canvas id="court" width="960" height="720" aria-label="三對三街頭籃球比賽"></canvas>
+      <button id="pause" aria-label="暫停">Ⅱ</button>
+    </section>
+    <div id="settings">
+      <button id="guide" aria-label="操作說明">?</button>
+      <button id="audio" aria-label="聲音" aria-pressed="true">♫</button>
+      <button id="full" aria-label="全螢幕">⛶</button>
+    </div>
+  </div>
+  <div id="mobileTip"></div>
+  <div id="pad">
+    <div id="stick" aria-label="移動搖桿"><i></i></div>
+    <div class="action"><button data-action="boost">加速</button><button data-action="pass">傳球</button><button data-action="shoot">投籃</button></div>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="heading">
+  <h2 id="heading"></h2>
+  <div id="help">
+    <table>
+      <thead><tr><th>操作</th><th>1P</th><th>2P</th></tr></thead>
+      <tbody>
+        <tr><td>跑位</td><td>W A S D</td><td>方向鍵</td></tr>
+        <tr><td>出手、抄截或封阻</td><td>F</td><td>J</td></tr>
+        <tr><td>傳球或切換防守</td><td>G</td><td>K</td></tr>
+        <tr><td>加速</td><td>H</td><td>L</td></tr>
+      </tbody>
+    </table>
+    <p>1P 攻右框，單人也可用方向鍵與 J K L。按住投籃，指標到綠區時放開。三分線外進球得三分，靠近籃框按投籃就能灌籃。</p>
+    <p>按方向傳給該側隊友，接球後自動換人。靠近持球者抄截，對手蓄力時跳起封阻。完成傳球、攻防得分可累積能量，滿格時在三分線內按投籃，發動四分超級灌籃。</p>
+    <p>每場 90 秒，每次進攻 12 秒。平手延長 15 秒。世界巡迴要依序擊敗其餘九隊，每場自動保存進度。按 P 或 Esc 暫停。</p>
+  </div>
+  <div id="checkpoint" hidden>
+    <strong id="fixture"></strong>
+    <div id="bracket"></div>
+    <p id="squad"></p>
+    <p>接續挑戰會從本場開球。另開巡迴時，按下「開賽」才會取代進度。</p>
+  </div>
+  <div id="stats"></div>
+  <div id="status" role="status"></div>
+  <div class="actions">
+    <button id="go"></button>
+    <button id="retry">重賽</button>
+    <button id="home">回標題</button>
+  </div>
+</dialog>
+</body>
+</html>

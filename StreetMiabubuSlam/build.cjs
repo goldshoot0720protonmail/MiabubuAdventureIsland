@@ -1,0 +1,26 @@
+// Build a portable, network-free edition with no third-party dependencies.
+const fs=require('node:fs')
+const path=require('node:path')
+const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8')
+const data=(file,type)=>'data:'+type+';base64,'+fs.readFileSync(path.join(__dirname,'assets',file)).toString('base64')
+const png=file=>data(file,'image/png')
+const table={}
+for(const file of fs.readdirSync(path.join(__dirname,'assets'))){
+  if(/^(player-\d-\d|sky|beach)\.png$/.test(file))table[file.slice(0,-4)]=png(file)
+}
+const css=read('slam.css').replace('assets/anton.woff2',data('anton.woff2','font/woff2'))
+  .replace('assets/arcade.woff2',data('arcade.woff2','font/woff2'))
+  .replace('assets/title.png',png('title.png'))
+const js=[...read('index.html').matchAll(/<script defer src="([^"]+)"><\/script>/g)].map(match=>match[1]).map(read).join('\n;\n')
+  .replace("src=>'assets/'+src+'.png'",()=>'(src)=>portableImages[src]')
+if(!js.includes('portableImages[src]'))throw Error('Asset lookup changed')
+const html=read('index.html')
+  .replace('assets/player-0-0.png',table['player-0-0'])
+  .replace('<link rel="stylesheet" href="slam.css">',()=>'<style>\n/*\n'+read('assets/anton-OFL.txt')+'\n'+read('assets/font-license.txt')+'\n*/\n'+css+'</style>')
+  .replace(/  <script defer src="[^"]+"><\/script>\n/g,'')
+  .replace('</body>',()=>'<script>\nconst portableImages='+JSON.stringify(table)+'\n;\n'+js+'\n</script>\n</body>')
+const dir=path.join(__dirname,'dist')
+fs.mkdirSync(dir,{recursive:true})
+const out=path.join(dir,'StreetMiabubuSlam.html')
+fs.writeFileSync(out,html)
+console.log(out)
