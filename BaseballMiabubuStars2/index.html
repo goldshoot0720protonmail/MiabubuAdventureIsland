@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Baseball Miabubu Stars 2 ｜ 喵布布棒球明星賽</title>
+    <meta name="theme-color" content="#071733" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="ball.svg" />
+    <script defer src="match.js"></script>
+    <script defer src="diamond.js"></script>
+    <script defer src="ui.js"></script>
+  </head>
+  <body>
+    <div id="arcade">
+      <header>
+        <div class="nav">
+          <div class="mark">
+            <img alt="" src="ball.svg" /><b>MIABUBU <em>ARCADE</em></b>
+          </div>
+          <div class="record">
+            <i data-icon="cup"></i><span>勝場</span
+            ><strong id="wins">00</strong>
+          </div>
+          <button id="rules" aria-label="操作說明" title="操作說明">
+            <i data-icon="book"></i><span>操作說明</span>
+          </button>
+          <button id="sound" aria-label="音效" aria-pressed="true">
+            <i data-icon="sound"></i>
+          </button>
+          <button id="full" aria-label="全螢幕" title="全螢幕">
+            <i data-icon="full"></i>
+          </button>
+        </div>
+      </header>
+      <main>
+        <section id="lobby">
+          <h1>
+            <img
+              id="poster"
+              src="assets/title.png"
+              alt="Baseball Miabubu Stars 2"
+              width="1942"
+              height="809"
+            />
+          </h1>
+          <div class="setup">
+            <div class="section-head">
+              <h2>選擇先攻球隊</h2>
+              <span>SELECT TEAM</span><b></b><em>★ ★ ★</em>
+            </div>
+            <div id="teams" role="group" aria-label="選擇 1P 的球隊">
+              <button id="blue" class="club" aria-pressed="true"></button>
+              <span class="versus" aria-hidden="true">VS</span>
+              <button id="red" class="club" aria-pressed="false"></button>
+            </div>
+            <div class="config">
+              <fieldset>
+                <legend>比賽模式</legend>
+                <div class="choices" id="mode">
+                  <button aria-pressed="true">單人挑戰</button
+                  ><button aria-pressed="false">雙人對戰</button>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>比賽局數</legend>
+                <div class="choices" id="innings">
+                  <button aria-pressed="false">1 局</button
+                  ><button aria-pressed="true">3 局</button
+                  ><button aria-pressed="false">6 局</button
+                  ><button aria-pressed="false">9 局</button>
+                </div>
+              </fieldset>
+              <button id="start" class="primary" disabled>
+                <i data-icon="play"></i>開始比賽<kbd>ENTER</kbd>
+              </button>
+            </div>
+            <div id="error" hidden role="alert">
+              球場圖片無法載入，請確認已解壓縮所有檔案。
+            </div>
+          </div>
+        </section>
+        <section id="game" hidden aria-label="比賽球場">
+          <div id="board">
+            <div class="side" id="away"></div>
+            <div id="mid">
+              <div id="half"></div>
+              <div id="counts"></div>
+              <div id="runners" aria-label="壘包"><b></b><b></b><b></b></div>
+            </div>
+            <div class="side" id="home"></div>
+            <button id="pause" title="暫停" aria-label="暫停">
+              <i data-icon="pause"></i>
+            </button>
+          </div>
+          <div class="field">
+            <canvas
+              id="park"
+              width="600"
+              height="316"
+              tabindex="-1"
+              aria-label="棒球場，打擊時點一下可揮棒"
+            ></canvas>
+            <div id="call" role="status" hidden>
+              <small></small><b></b><span></span>
+            </div>
+            <div id="panel" hidden>
+              <div>
+                <small id="tag"></small>
+                <h2 id="headline"></h2>
+              </div>
+              <div class="table-wrap">
+                <table aria-label="逐局得分" id="stats"></table>
+              </div>
+              <div class="options">
+                <button class="primary" id="resume">繼續比賽</button
+                ><button id="back">回主畫面</button>
+              </div>
+            </div>
+          </div>
+          <div class="bottom">
+            <div id="controls"></div>
+            <div class="utility">
+              <button id="info" aria-label="操作說明" title="操作說明">
+                <i data-icon="book"></i>
+              </button>
+              <button id="audio" aria-label="音效" aria-pressed="true">
+                <i data-icon="sound"></i>
+              </button>
+              <button id="expand" aria-label="全螢幕" title="全螢幕">
+                <i data-icon="full"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+      <dialog id="guide" aria-labelledby="manual">
+        <div class="guide-head">
+          <h2 id="manual">操作說明</h2>
+          <button id="close" aria-label="關閉">
+            <i data-icon="close"></i>
+          </button>
+        </div>
+        <p>
+          你選的球隊先攻。三人輪流打擊，每半局三出局換邊。四壞球保送，三好球出局。正規局平手最多再打兩局。
+        </p>
+        <h3>打擊</h3>
+        <p>
+          左右移動黃圈對準來球，白線進入綠區時揮棒，瞄準金色區塊最準。強打更容易轟出全壘打，時機也更難抓。好球帶外的球可以放過。
+        </p>
+        <h3>投球</h3>
+        <p>
+          用左右鍵從五個位置選落點，按球種就會投出。最外側兩格是壞球。改變球速與位置，避免被電腦看穿。
+        </p>
+        <h3>跑壘和守備</h3>
+        <p>
+          球打進場內後會自動跑壘與接球。出現綠色區間時，進攻方可搶壘，防守方可快傳。每人只有一次機會，成功可多進一個壘包或阻止對方推進。
+        </p>
+        <div id="keymap"></div>
+        <p>
+          點畫面按鈕或使用鍵盤操作。按 P 或 Esc
+          暫停並查看逐局得分。觸控裝置建議橫放。
+        </p>
+        <button class="primary" id="ok">知道了</button>
+      </dialog>
+    </div>
+  </body>
+</html>
