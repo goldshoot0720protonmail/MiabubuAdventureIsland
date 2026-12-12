@@ -212,7 +212,7 @@
       if(["ArrowLeft","ArrowRight"].includes(e.code)){
         e.preventDefault();choose((party[slot]+(e.code==="ArrowLeft"?5:1))%6);
         roster.children[party[slot]].focus({preventScroll:true});
-      }else if(e.code==="Enter" && (!e.target.closest("button") || roster.contains(e.target))) {
+      }else if(e.code==="Enter" && (!e.target.closest("button, a") || roster.contains(e.target))) {
         e.preventDefault();$("start").click();
       }else if(e.code==="Escape" && expanded())$("full").click();
       return;

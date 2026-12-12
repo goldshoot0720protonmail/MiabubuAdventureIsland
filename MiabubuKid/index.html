@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08163b">
+  <title>喵布布小子 · MIABUBU KID</title>
+  <link rel="icon" href="art/miabubu-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="engine.js" defer></script>
+  <script src="bay.js" defer></script>
+  <script src="paint.js" defer></script>
+  <script src="sound.js" defer></script>
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 8h4l5-4v16l-5-4H3z" fill="currentColor"/><path d="M16 8q4 4 0 8M19 4q7 8 0 16"/></symbol>
+      <symbol id="silent" viewBox="0 0 24 24"><path d="M3 8h4l5-4v16l-5-4H3z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+      <symbol id="fullscreen" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+      <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/></symbol>
+      <symbol id="pad" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 6l1 6q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-6q1-6 5-6zM6 10h4m-2-2v4m7-1h.1m2.5-2h.1"/></symbol>
+      <symbol id="flag" viewBox="0 0 24 24"><path d="M3 2v20M4 3h17v13H4"/><path stroke="none" fill="currentColor" d="M4 3h6v6H4zm6 6h6v7h-6zm6-6h5v6h-5z"/></symbol>
+      <symbol id="cat" viewBox="0 0 24 24"><path d="M3 10V3l6 4h6l6-4v7q5 11-9 11T3 10ZM8 12v2m8-2v2m-5 2h2"/></symbol>
+      <symbol id="paw" viewBox="0 0 36 32"><path fill="currentColor" stroke="none" d="M10 2h5v3h2v6h-2v2h-5v-2H8V5h2zm11 0h5v3h2v6h-2v2h-5v-2h-2V5h2zM2 10h4v2h2v6H6v2H2v-2H0v-6h2zm28 0h4v2h2v6h-2v2h-4v-2h-2v-6h2zM13 15h10v2h2v3h3v3h2v6h-3v2h-6v-2h-6v2H9v-2H6v-6h2v-3h3v-3h2z"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M5 3 21 12 5 21Z" fill="currentColor"/></symbol>
+      <symbol id="prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" stroke-width="3.5"/></symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke-width="3.5"/></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M7 4v16M17 4v16" stroke-width="5"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+      <symbol id="watch" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 10v4l2 1m-4-13h4m-2 2v2m6 2 2-2"/></symbol>
+      <symbol id="star" viewBox="0 0 24 24"><path fill="#ffda24" stroke="#fff69d" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></symbol>
+      <symbol id="bell" viewBox="0 0 24 24"><path fill="#ffba12" stroke="#fff087" d="M5 15V9a7 7 0 0 1 14 0v6l2 3H3ZM10 21h4"/><path d="M9 7v5" stroke="#fff"/></symbol>
+    </defs>
+  </svg>
+  <section id="intro" aria-label="喵布布小子">
+      <a class="game-room" href="../index.html#games" aria-label="回遊戲室">‹ 遊戲室</a>
+    <button id="enter" aria-label="進入角色與關卡選擇">
+      <img alt="喵布布小子 MIABUBU KID" src="art/emblem.png">
+      <i></i><i></i><i></i><i></i><i></i>
+      <span>PRESS START</span>
+    </button>
+  </section>
+  <main id="lobby" hidden>
+    <header>
+      <button id="replay" class="brand" title="回標題畫面"><svg><use href="#paw"/></svg><strong>MIABUBU <em>ARCADE</em></strong></button>
+      <nav aria-label="遊戲設定">
+        <button id="guide" aria-haspopup="dialog"><svg><use href="#pad"/></svg>操作說明</button>
+        <button data-audio aria-label="聲音"><svg><use href="#speaker"/></svg></button>
+        <button data-full aria-label="全螢幕"><svg><use href="#fullscreen"/></svg></button>
+      </nav>
+    </header>
+    <section class="poster">
+      <h1><img src="art/title.svg" alt="喵布布小子 MIABUBU KID"></h1>
+      <button id="start" class="primary"><svg><use href="#play"/></svg><span>開始衝刺</span><kbd>ENTER</kbd></button>
+    </section>
+    <section class="options">
+      <div class="panel">
+        <h2><svg><use href="#cat"/></svg>選擇角色<span class="stripe"></span></h2>
+        <div id="roster" role="group" aria-label="選擇角色"></div>
+      </div>
+      <div class="panel">
+        <h2><svg><use href="#flag"/></svg>選擇關卡<span class="stripe"></span><small id="stageNum"></small></h2>
+        <div id="track">
+          <button id="back" aria-label="上一關"><svg><use href="#prev"/></svg></button>
+          <div aria-live="polite"><strong id="trackName"></strong><div id="record"><svg><use href="#watch"/></svg>最佳 <span></span></div></div>
+          <button id="forward" aria-label="下一關"><svg><use href="#next"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <footer><span><kbd>←</kbd><kbd>→</kbd> 移動</span><span><kbd>空白鍵</kbd> 跳躍</span><span><kbd>↓</kbd> 滾動</span><span><kbd>X</kbd> 衝刺</span><span><kbd>ESC</kbd> 暫停</span></footer>
+  </main>
+  <section id="race" hidden aria-label="遊戲畫面">
+    <div id="screen">
+      <canvas width="1080" height="810" aria-label="喵布布小子高速平台遊戲"></canvas>
+      <div class="hud">
+        <div class="lcd"><div>SCORE <b id="score"></b></div><div>TIME <b id="time"></b></div><div>STARS <b id="stars"></b></div></div>
+        <div class="loot"><svg><use href="#bell"/></svg><b id="bells"></b></div>
+        <nav><button data-audio aria-label="聲音"><svg><use href="#speaker"/></svg></button><button id="pauseBtn" aria-label="暫停"><svg><use href="#pause"/></svg></button></nav>
+      </div>
+      <div class="lives"><div class="face"><img alt=""></div><span id="who"></span><b id="hp"></b></div>
+      <div id="zone" hidden><b></b><strong></strong><span>STAGE <em></em></span></div>
+      <div class="meter"><b>DASH</b><i></i></div>
+      <div id="progress"><i></i><svg><use href="#flag"/></svg></div>
+      <div id="boss" hidden><b></b> <span></span></div>
+      <div id="cue" hidden></div>
+    </div>
+    <div class="touch">
+      <div><button data-key="left" aria-label="向左"><svg><use href="#prev"/></svg></button><button data-key="right" aria-label="向右"><svg><use href="#next"/></svg></button><button data-key="down">滾動</button></div>
+      <div><button data-key="dash">衝刺</button><button data-key="jump">跳躍</button></div>
+    </div>
+  </section>
+  <dialog id="manual">
+    <button id="dismiss" aria-label="關閉"><svg><use href="#close"/></svg></button>
+    <h2><svg><use href="#pad"/></svg>操作說明</h2>
+    <ul>
+      <li><b>移動</b><span>← →　或　A D</span></li>
+      <li><b>跳躍</b><span>空白鍵、↑ 或 Z，長按跳更高</span></li>
+      <li><b>滾動</b><span>移動時按住 ↓ 或 S，下坡加速</span></li>
+      <li><b>衝刺</b><span>X 或 Shift，空中也能用</span></li>
+      <li><b>暫停</b><span>Esc 或 P</span></li>
+    </ul>
+    <p>向右跑到方格旗，收集星星拚高分。每關有三枚金鈴，拾取時回復一顆心。落坑會回到最近的旗子。</p>
+    <p>踩紅彈板跳上高台，利用藍色踏板加速。從上方踩中、滾動或衝刺都能擊破敵人。每 25 顆星可獲得一次護盾。第一關閃過擺球跳起衝撞飛行器三次，最後一關擊中夜巡號四次！</p>
+    <button id="gotIt" class="primary">知道了</button>
+  </dialog>
+  <dialog id="result">
+    <div id="caption"></div>
+    <h2 id="headline"></h2>
+    <div id="numbers"></div>
+    <button id="go" class="primary"></button>
+    <div class="pair"><button id="retry">重新挑戰</button><button id="home">回選單</button></div>
+  </dialog>
+  <div id="message" role="status" hidden></div>
+</body>
+</html>

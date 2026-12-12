@@ -681,6 +681,7 @@
   window.addEventListener("keydown", (e) => {
     if (
       guide.open ||
+      e.target.closest?.("#games a") ||
       gearDialog.open ||
       e.target instanceof HTMLSelectElement ||
       e.altKey ||

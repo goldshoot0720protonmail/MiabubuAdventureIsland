@@ -507,7 +507,7 @@
   window.addEventListener("keydown", (e) => {
     if (e.metaKey || e.altKey || e.ctrlKey || $("guide").open) return;
     if (!m) {
-      if (e.code === "Enter" && !e.target.closest("button") && !e.repeat) {
+      if (e.code === "Enter" && !e.target.closest("button, a") && !e.repeat) {
         e.preventDefault();
         start();
       }

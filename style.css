@@ -870,3 +870,73 @@ dialog .start { margin-block-start: 14px; inline-size: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Other games stay visible above the adventure lobby on every screen size. */
+#games {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: -6px 24px;
+  scroll-margin-block-start: 110px;
+}
+.playing #games { display: none; }
+#games a {
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  position: relative;
+  min-height: 76px;
+  color: #fff;
+  text-decoration: none;
+  padding: 8px 3px 8px 34%;
+  border: 1px solid #645f90;
+  border-radius: 10px;
+  background: linear-gradient(135deg,#34335f,#1f1b3d);
+  box-shadow: 0 3px #0b0824, inset 0 1px #ffffff1a;
+  font-size: clamp(.78rem,1.05vw,1rem);
+  line-height: 1.3;
+  touch-action: manipulation;
+}
+#games a img {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: 41%;
+  height: 100%;
+  border-radius: 9px 0 0 9px;
+  object-fit: cover;
+  object-position: var(--crop) 38%;
+  mask-image: linear-gradient(90deg, black 58%,transparent);
+}
+#games strong { font-weight: 800; text-shadow: 1px 2px 2px #080420; }
+#games small { display: block; color: var(--accent); font-size: .8em; font-weight: 700; margin-top: 5px; }
+#games a:hover, #games a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  background: #38335f;
+}
+@media (max-width: 1000px) {
+  #games { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+  #games a { font-size: .95rem; min-height: 64px; padding-left: 36%; }
+}
+@media (max-width: 635px) {
+  #games { gap: 7px; margin-block: 0 16px; }
+  #games a {
+    padding: 42px 2px 6px;
+    justify-content: center;
+    font-size: clamp(.68rem,3.06vw,.9rem);
+    text-align: center;
+    background: #131128;
+    border-radius: 7px;
+    align-items: end;
+  }
+  #games a img {
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    mask-image: linear-gradient(#000 24%,#000b 58%,transparent 98%);
+    object-position: var(--crop) 35%;
+  }
+  #games small { display: none; }
+  #games strong { text-shadow: 0 2px 3px #000,0 1px 5px #000; }
+}

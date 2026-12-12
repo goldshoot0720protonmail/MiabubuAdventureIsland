@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 590 188">
+<defs>
+  <linearGradient id="ice" x1="0" x2="0" y1="0" y2="1">
+    <stop stop-color="#fff"/><stop offset=".56" stop-color="#fff"/><stop offset=".57" stop-color="#dffaff"/><stop offset="1" stop-color="#9ce6ff"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" x2="0" y1="0" y2="1">
+    <stop stop-color="#fff887"/><stop offset=".53" stop-color="#ffed3e"/><stop offset=".54" stop-color="#ffd220"/><stop offset="1" stop-color="#ff9b0e"/>
+  </linearGradient>
+  <path id="cat" fill-rule="evenodd" d="M0 17H30V89H13V95H0Z M12 31V73H18V31Z M31 10H43V0H59V10H72V0H88V10H99V26H88V35H72V26H59V35H43V26H31Z M34 38H97V98H81V94H50V98H34Z M49 52V60H59V52Z M72 52V60H82V52Z M49 72V81H59V72Z M72 72V81H82V72Z"/>
+  <path id="cloth" d="M1 12H33L36 0H56L53 12H99V30H46L38 43H53V34H71V43H96V82L88 92H75L72 76H79V59H70V99H52V59H41V92H23V64L9 75L0 57L14 45L25 30H1Z"/>
+  <path id="small" d="M11 23L31 27L25 58L14 80L-1 67L7 47Z M38 1H60V89L50 99H26L22 80H38Z M68 27L87 22L100 68L83 81L73 58Z"/>
+  <path id="kid" d="M7 5H91V24L62 44H100V63H61V88L51 98H23L18 79H40V63H0V44H40V36L60 23H7Z"/>
+  <g id="first"><use xlink:href="#cat"/><use xlink:href="#cloth" x="106"/><use xlink:href="#cloth" x="211"/></g>
+  <g id="last"><use xlink:href="#small" x="317"/><use xlink:href="#kid" x="423"/></g>
+  <g id="full"><use xlink:href="#first"/><use xlink:href="#last"/></g>
+  <path id="shine" d="M0 -15L4 -4L14 0L4 4L0 15L-4 4L-14 0L-4 -4Z" fill="#fffcd4" stroke="#ffce15" stroke-width="3"/>
+</defs>
+<g transform="translate(52 38) rotate(-2) skewX(-10)" stroke-linejoin="round">
+  <g stroke="#06205a" stroke-width="14" fill="#06205a">
+    <use xlink:href="#full" y="13"/><use xlink:href="#full" y="8"/><use xlink:href="#full" y="3"/>
+  </g>
+  <use xlink:href="#first" y="8" fill="#207cdb" stroke="#081c54" stroke-width="3"/>
+  <use xlink:href="#last" y="8" fill="#ef5729" stroke="#081c54" stroke-width="3"/>
+  <use xlink:href="#full" stroke="#071c52" stroke-width="9"/>
+  <use xlink:href="#first" fill="url(#ice)"/><use xlink:href="#last" fill="url(#gold)"/>
+  <path d="M64 123H141V129H64Z M80 133H141V137H80Z M390 123H467V129H390Z M390 133H452V137H390Z" fill="#fff"/>
+  <path d="M129 111H405L398 148H122Z" fill="#081c54" stroke="#081c54" stroke-width="6"/>
+  <path d="M129 110H405L398 144H122Z" fill="#f43251"/>
+  <text x="265" y="136" text-anchor="middle" fill="#fff" font-size="25" style="font-family:Arial Black,Arial,sans-serif;font-weight:1000;letter-spacing:3.8px" stroke="#fff" stroke-width=".8">MIABUBU KID</text>
+</g>
+<use xlink:href="#shine" x="30" y="36"/><use xlink:href="#shine" x="556" y="139"/>
+<use xlink:href="#shine" transform="translate(11 61) scale(.5)"/>
+</svg>

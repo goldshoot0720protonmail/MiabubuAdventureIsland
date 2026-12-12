@@ -2,6 +2,14 @@
 
 開啟 `index.html` 即可離線遊玩。首頁可選一代 32 關或三代八座島 48 關，接著選擇角色、起始關卡與遊玩模式。自動遊玩可停在單關終點，也可以連續通關。
 
+### 遊戲室
+
+從首頁上方進入其他遊戲，按各遊戲標題畫面左上角的連結可回到遊戲室。
+
+- [超級棒球 喵](SuperBaseballMiao/index.html) 和 [棒球明星賽 2](BaseballMiabubuStars2/index.html)
+- [MiabubuBA Jam](MiabubuBAJam/index.html) 和 [街頭籃球](StreetMiabubuSlam/index.html)
+- [喵布布小子](MiabubuKid/index.html) 和 [喵斗羅](Miaodouluo/index.html)
+
 ### 測試
 
 在專案根目錄執行 `node --test tests/modes.test.cjs`，可驗證兩代完整通關、暫停、轉向與碰撞判定，只需 Node.js。
