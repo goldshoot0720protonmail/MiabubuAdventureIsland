@@ -7,6 +7,7 @@ media = f"https://media.githubusercontent.com/media/{repo}/{revision}"
 print("一代 32 關、三代八座島 48 關，六位角色皆可遊玩。遊戲素材已內建，可離線執行。\n")
 print("### 安裝\n")
 print("- **Windows x64**　解壓縮 ZIP，開啟 MiabubuAdventureIsland.exe。需要 Microsoft Edge WebView2 Runtime。")
+print("- **macOS 14+**　解壓縮通用版 ZIP，開啟 MiabubuAdventureIsland.app。支援 Apple Silicon 和 Intel。僅使用臨時簽署，未經 Apple 公證，系統可能會阻擋首次啟動。")
 print("- **Android**　APK 為測試簽署版本，支援 Android 7.0 以上的 ARM64 或 x86-64 裝置。")
 print("- **iOS**　模擬器 ZIP 供 Mac 上的模擬器使用。實機 IPA 需使用自己的 Apple 開發者憑證與描述檔重新簽署。")
 for title, stem, count in [("三代", "MiabubuAdventureIsland3", 4), ("一代", "MiabubuAdventureIsland", 6)]:

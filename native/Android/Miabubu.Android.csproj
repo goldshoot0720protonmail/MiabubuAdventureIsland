@@ -5,8 +5,8 @@
     <OutputType>Exe</OutputType>
     <ApplicationId>tw.miabubu.adventureisland</ApplicationId>
     <ApplicationTitle>名貓喵布布之冒險島</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <PublishTrimmed>false</PublishTrimmed>
     <RunAOTCompilation>false</RunAOTCompilation>

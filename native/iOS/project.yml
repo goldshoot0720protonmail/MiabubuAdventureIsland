@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   MiabubuAdventureIsland:
@@ -28,28 +28,7 @@ targets:
       - name: Bundle offline game
         basedOnDependencyAnalysis: false
         script: |
-          set -eu
-          root="$SRCROOT/../.."
-          game="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Game"
-          mkdir -p "$game/assets" "$game/arcade"
-          cp "$root/index.html" "$root/style.css" "$root/"*.js "$game/"
-          cp "$root/assets/"*.png "$root/assets/"*.webp "$root/assets/"*.woff2 "$root/assets/font-license.txt" "$game/assets/"
-          cp "$root/arcade/"*.webp "$game/arcade/"
-          for entry in "$root"/*/index.html; do
-            dir=$(dirname "$entry")
-            dest="$game/$(basename "$dir")"
-            mkdir -p "$dest"
-            cp "$entry" "$dir/"*.js "$dir/"*.css "$dest/"
-            for file in "$dir/"*.svg "$dir"/assets/* "$dir"/art/*; do
-              [ -f "$file" ] || continue
-              case "$file" in
-                *.svg|*.webp|*.png|*.woff2|*/font-license.txt|*/anton-OFL.txt)
-                  target="$dest/${file#"$dir/"}"
-                  mkdir -p "$(dirname "$target")"
-                  cp "$file" "$target" ;;
-              esac
-            done
-          done
+          sh "$SRCROOT/../bundle-game.sh" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Game"
   GameUITests:
     type: bundle.ui-testing
     platform: iOS
